@@ -57,13 +57,13 @@ Groundhog splits state cleanly across three layers:
 
 ### D. Enable an optional Groundhog feature flag
 Set the flag in `custom/config.yml` (or `ansible/vars/config.yml`):
-- `claude_code_enabled: true` — Seatbelt sandbox + widened deny rules + `ruff` hook + Groundhog skill link
-- `antigravity_enabled: true` — templated `trustedWorkspaces` + Groundhog skill link
-- `codex_enabled: true` — hardened `~/.codex/config.toml` scaffold (`workspace-write`, no network, `core` env policy) + Groundhog skill link
-- `agent_git_enabled: true` — 1-hour single-repo `agent-git`/`agent-gh` GitHub App broker & signing-only SSH key
-- `agency_enabled: true` — vendor-agnostic `groundhog-agency` skills (`/spec`, `/next`, `/handoff`) & `agency-{install,dash,report}` wrappers
+- `claude_code_enabled: true` — Seatbelt sandbox (`sandbox.filesystem.denyRead`) + widened deny rules (including `~/.config/groundhog/**`) + `ruff` hook + `skills/groundhog` link into `~/.claude/skills`
+- `antigravity_enabled: true` — templated `trustedWorkspaces` + `skills/groundhog` links into `~/.gemini/antigravity/skills` and `~/.gemini/config/skills`
+- `codex_enabled: true` — hardened `~/.codex/config.toml` scaffold (`workspace-write`, no network, `core` env policy) + `skills/groundhog` link into `~/.codex/skills`
+- `agent_git_enabled: true` — 1-hour single-repo `agent-git`/`agent-gh` GitHub App broker, dedicated signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`), and `skills/agent-git` links into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`
+- `agency_enabled: true` — links all 9 `groundhog-agency` skills (`/spec`, `/next`, `/next-all`, `/full-auto`, `/architect`, `/frontend-design`, `/research`, `/retro`, `/handoff`) into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`, installs `agency-{install,dash,report,kb,gtq}` wrappers, and symlinks `~/.agency-kb` into `custom/agency-kb/`
 - `remote_login_enabled: true` — hardened `sshd` (`050-hardening.conf`, ML-KEM-768 PQC) + Mosh
-- `yubikey_enabled: true` — FIDO2 `pam_u2f` sudo auth
+- `yubikey_enabled: true` — FIDO2 `pam_u2f` sudo auth (stages root-owned `/usr/local/lib/pam/pam_u2f.so` + relocated Homebrew dylibs and `/etc/Yubico/u2f_keys` `0400`)
 - `immurok_enabled: true` — immurok fingerprint key sudo auth
 
 ### Adopting Groundhog on an Existing Mac (Agent-Guided)
@@ -71,15 +71,16 @@ When a user already has a configured Mac and wants to adopt Groundhog safely wit
 1. Run `./groundhog adopt --json` (read-only audit) and walk the user through every conflicting dotfile, extra Homebrew/VS Code entry, current Dock layout, and any secret warnings.
 2. Run `./groundhog adopt --apply` to snapshot all conflicting originals into `~/.backups/groundhog-adopt-<ts>/` (with `manifest.json`) and seed `custom/` + `*.local`.
 3. Semantically clean up the adopted files with the user: trim one-off/transitive packages from `custom/Brewfile`, merge shell aliases into `~/.zshrc.local` (stripping any hardcoded secrets into a secrets manager), and verify `custom/config.yml`.
-4. Roll out incrementally — always dry-run first (`./groundhog check --tags "<tag>"`) before applying (`dotfiles` → `dev-tools` → `homebrew` → `defaults` → `dock`).
+4. Roll out incrementally — always dry-run first (`./groundhog check --tags "<tag>"`) before applying (`dotfiles` → `dev-tools` → `homebrew` → `defaults` → `dock`). For remaining manual post-playbook steps, point the user to `~/.cache/groundhog/finalise.sh` (`0700`).
 5. Remind the user they can roll back cleanly at any time via `./groundhog clean --restore`.
 
 ## 3. Non-Negotiable Guardrails
 
 - **Zero personal leaks in public `groundhog`**: Never commit `/Users/<name>`, emails, private hostnames/IPs, licence keys, or secrets.
 - **No bundled secrets management**: Never store API tokens or `.env` files in either repo; instruct the user to keep secrets in their own secrets manager (`op run`, macOS Keychain, `sops`, etc.).
-- **Preserve supply-chain cooldowns**: Keep the 7-day cooldowns in `uv.toml.j2` (`exclude-newer = "7 days"`), `mise.toml.j2` (`minimum_release_age = "7d"`), and `npmrc.j2` (`min-release-age=7` + `ignore-scripts=true`), and keep pinned SHAs for tmux plugins, Homebrew's installer, and Ansible Galaxy.
-- **Never edit `/etc/pam.d/sudo` or add `NOPASSWD: ALL`**: PAM edits go only through `roles/sudo/templates/sudo_local.j2` validated by `check_pam_modules.yml`.
+- **Preserve supply-chain cooldowns**: Keep the 7-day cooldowns in `uv.toml.j2` (`exclude-newer = "7 days"`), `mise.toml.j2` (`minimum_release_age = "7d"`), `npmrc.j2` (`min-release-age=7` + `ignore-scripts=true`), and `bunfig.toml.j2` (`minimumReleaseAge = 604800`), and keep pinned SHAs for tmux plugins, Homebrew's installer, and Ansible Galaxy.
+- **Root-owned PAM staging only — never edit `/etc/pam.d/sudo` or add `NOPASSWD: ALL`**: PAM edits go only through `roles/sudo/templates/sudo_local.j2`, with third-party modules staged as root-owned copies under `/usr/local/lib/pam/` (and `/etc/Yubico/u2f_keys` `0400`) and validated for UID `0` ownership and non-group/world-writable modes by `roles/sudo/tasks/check_pam_modules.yml`.
+- **Keep post-run scripts out of `/tmp`**: Post-playbook scripts live in `~/.cache/groundhog/finalise.sh` (mode `0700`).
 - **Keep `src/groundhog/` zero-dependency**: Runtime CLI and `curses` TUI code uses Python stdlib only.
 
 ## 4. Verification Before Finishing
