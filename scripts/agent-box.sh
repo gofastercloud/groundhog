@@ -112,6 +112,15 @@ resolve_dir() {
   fi
 }
 
+normalize_path_for_compare() {
+  local path="$1"
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    printf '%s\n' "$path" | tr '[:upper:]' '[:lower:]'
+  else
+    printf '%s\n' "$path"
+  fi
+}
+
 if [[ ! -d "$MOUNT_DIR" ]]; then
   echo "agent-box: directory not found: ${MOUNT_DIR}" >&2
   exit 1
@@ -122,6 +131,9 @@ check_sensitive_dir() {
   if [[ "$ALLOW_SENSITIVE_DIR" -eq 1 ]]; then
     return 0
   fi
+
+  local mount_cmp
+  mount_cmp="$(normalize_path_for_compare "$MOUNT_DIR")"
 
   local resolved_home=""
   if [[ -n "${HOME:-}" ]]; then
@@ -142,9 +154,10 @@ check_sensitive_dir() {
     )
   fi
 
-  local sensitive
+  local sensitive sensitive_cmp
   for sensitive in "${exact_dirs[@]}"; do
-    if [[ -n "$sensitive" && "$MOUNT_DIR" == "$sensitive" ]]; then
+    sensitive_cmp="$(normalize_path_for_compare "$sensitive")"
+    if [[ -n "$sensitive_cmp" && "$mount_cmp" == "$sensitive_cmp" ]]; then
       echo "agent-box: refusing to mount sensitive host directory '${MOUNT_DIR}' (pass --allow-sensitive-dir to override)." >&2
       exit 1
     fi
@@ -160,7 +173,8 @@ check_sensitive_dir() {
       )
     done
     for sensitive in "${subtree_dirs[@]}"; do
-      if [[ -n "$sensitive" && ( "$MOUNT_DIR" == "$sensitive" || "$MOUNT_DIR" == "${sensitive}/"* ) ]]; then
+      sensitive_cmp="$(normalize_path_for_compare "$sensitive")"
+      if [[ -n "$sensitive_cmp" && ( "$mount_cmp" == "$sensitive_cmp" || "$mount_cmp" == "${sensitive_cmp}/"* ) ]]; then
         echo "agent-box: refusing to mount sensitive host directory '${MOUNT_DIR}' (pass --allow-sensitive-dir to override)." >&2
         exit 1
       fi
@@ -169,6 +183,11 @@ check_sensitive_dir() {
 }
 
 check_sensitive_dir
+
+if [[ "$RW_GIT" -eq 0 && -L "${MOUNT_DIR}/.git" ]]; then
+  echo "agent-box: refusing to bind-mount symlinked .git path '${MOUNT_DIR}/.git' (pass --rw-git to skip .git overlay)." >&2
+  exit 1
+fi
 
 ensure_docker() {
   if ! command -v docker >/dev/null 2>&1; then
@@ -242,7 +261,7 @@ DOCKER_ARGS=(
   -w /workspace
 )
 
-if [[ "$RW_GIT" -eq 0 && -d "${MOUNT_DIR}/.git" ]]; then
+if [[ "$RW_GIT" -eq 0 && ! -L "${MOUNT_DIR}/.git" && -d "${MOUNT_DIR}/.git" ]]; then
   DOCKER_ARGS+=(-v "${MOUNT_DIR}/.git:/workspace/.git:ro")
 fi
 

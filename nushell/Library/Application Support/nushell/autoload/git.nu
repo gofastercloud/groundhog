@@ -110,16 +110,28 @@ def --env gwt [action?: string, branch?: string, --sesh (-s)] {
         let root_prefix = $"($root_expanded)/"
         let dir_prefix = $"($dir_expanded)/"
         for rel in (open --raw $inc | lines | each { str trim } | where {|l| ($l | is-not-empty) and (not ($l | str starts-with "#")) }) {
-          if ($rel | str starts-with "/") or (".." in ($rel | path split)) {
+          let parts = ($rel | path split)
+          if ($rel | str starts-with "/") or (".." in $parts) {
             print -e $"gwt: skipping unsafe .worktreeinclude entry: ($rel)"
+            continue
+          }
+          mut src_walk = $root_expanded
+          mut dst_walk = $dir_expanded
+          mut has_symlink = false
+          for part in $parts {
+            $src_walk = ($src_walk | path join $part)
+            $dst_walk = ($dst_walk | path join $part)
+            if ($src_walk | path type) == "symlink" or ($dst_walk | path type) == "symlink" {
+              $has_symlink = true
+              break
+            }
+          }
+          if $has_symlink {
+            print -e $"gwt: skipping symlink in .worktreeinclude: ($rel)"
             continue
           }
           let src = ($root_expanded | path join $rel)
           let dst = ($dir_expanded | path join $rel)
-          if ($src | path type) == "symlink" or ($dst | path type) == "symlink" {
-            print -e $"gwt: skipping symlink in .worktreeinclude: ($rel)"
-            continue
-          }
           if ($src | path exists) {
             let src_expanded = ($src | path expand)
             let dst_expanded = ($dst | path expand)
@@ -129,6 +141,11 @@ def --env gwt [action?: string, branch?: string, --sesh (-s)] {
               continue
             }
             mkdir ($dst_expanded | path dirname)
+            let dst_parent_real = ($dst_expanded | path dirname | path expand)
+            if ($dst_parent_real != $dir_expanded) and (not ($dst_parent_real | str starts-with $dir_prefix)) {
+              print -e $"gwt: skipping out-of-tree .worktreeinclude path: ($rel)"
+              continue
+            }
             cp -r $src_expanded $dst_expanded
           }
         }

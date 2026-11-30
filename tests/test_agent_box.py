@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -299,6 +300,61 @@ def test_git_file_worktree_does_not_add_ro_git_mount(tmp_path: Path) -> None:
     assert volumes == [f"{workspace.resolve()}:/workspace"]
 
 
+def test_symlinked_git_dir_is_refused_and_never_bind_mounted(tmp_path: Path) -> None:
+    home, bin_dir, args_file = _setup_fake_home(tmp_path)
+    workspace = home / "projects" / "app"
+    (workspace / ".git").symlink_to(home / ".ssh")
+
+    proc, recorded = _run_agent_box(
+        ["--dir", str(workspace), "--", "true"],
+        home_dir=home,
+        bin_dir=bin_dir,
+        args_file=args_file,
+    )
+    assert proc.returncode != 0
+    assert "refusing to bind-mount symlinked .git" in proc.stderr
+    assert recorded is None
+
+    proc, recorded = _run_agent_box(
+        ["--rw-git", "--dir", str(workspace), "--", "true"],
+        home_dir=home,
+        bin_dir=bin_dir,
+        args_file=args_file,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert recorded is not None
+    volumes = _flag_values(recorded, "-v")
+    assert volumes == [f"{workspace.resolve()}:/workspace"]
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS case-insensitive APFS check")
+@pytest.mark.parametrize(
+    "target_kind",
+    [
+        "users_lower",
+        ".SSH",
+        ".AWS/SSO",
+        ".Config",
+        ".Config/Groundhog/Nested",
+    ],
+)
+def test_refuses_case_variant_sensitive_dirs_on_macos(tmp_path: Path, target_kind: str) -> None:
+    home, bin_dir, args_file = _setup_fake_home(tmp_path)
+    target = Path("/users") if target_kind == "users_lower" else home / target_kind
+    if not target.is_dir():
+        pytest.skip("filesystem is case-sensitive")
+
+    proc, recorded = _run_agent_box(
+        ["--dir", str(target), "--", "true"],
+        home_dir=home,
+        bin_dir=bin_dir,
+        args_file=args_file,
+    )
+    assert proc.returncode != 0
+    assert "refusing to mount sensitive host directory" in proc.stderr
+    assert recorded is None
+
+
 def test_dockerfile_pins_tools_and_keeps_cooldown() -> None:
     content = DOCKERFILE.read_text(encoding="utf-8")
     assert 'exclude-newer = "7 days"' in content
@@ -382,4 +438,53 @@ def test_gwt_add_confines_worktreeinclude_entries(tmp_path: Path) -> None:
     assert "skipping unsafe .worktreeinclude entry: /etc/hosts" in proc.stderr
     assert "skipping unsafe .worktreeinclude entry: ../outside.secret" in proc.stderr
     assert "skipping symlink in .worktreeinclude: link-to-secret" in proc.stderr
-    assert "skipping out-of-tree .worktreeinclude path: link-dir/outside.secret" in proc.stderr
+    assert "skipping symlink in .worktreeinclude: link-dir/outside.secret" in proc.stderr
+
+
+@pytest.mark.skipif(not shutil.which("nu"), reason="nu not installed")
+def test_gwt_add_blocks_committed_intermediate_symlink_escape(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    outside_dir = tmp_path / "outside"
+    outside_dir.mkdir()
+
+    git_env = {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    }
+
+    subprocess.run(["git", "init", "-b", "main"], cwd=repo, env=git_env, check=True)
+    # Commit a symlink `sym -> outside_dir` so the new worktree checks it out as a symlink.
+    (repo / "sym").symlink_to(outside_dir)
+    subprocess.run(["git", "add", "sym"], cwd=repo, env=git_env, check=True)
+    subprocess.run(
+        ["git", "commit", "--no-gpg-sign", "-m", "commit symlink"],
+        cwd=repo,
+        env=git_env,
+        check=True,
+    )
+
+    # Replace `sym` locally in the source repo with a real directory containing a nested file.
+    (repo / "sym").unlink()
+    (repo / "sym" / "sub").mkdir(parents=True)
+    (repo / "sym" / "sub" / "pwn.txt").write_text("pwned\n", encoding="utf-8")
+    (repo / ".worktreeinclude").write_text("sym/sub/pwn.txt\n", encoding="utf-8")
+
+    nu_script = f'source "{GIT_NU}"; cd "{repo}"; gwt add feat/escape'
+    proc = subprocess.run(
+        ["nu", "-c", nu_script],
+        cwd=repo,
+        env=git_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert not (outside_dir / "sub" / "pwn.txt").exists()
+    assert not (outside_dir / "sub").exists()
+    assert "skipping symlink in .worktreeinclude: sym/sub/pwn.txt" in proc.stderr
