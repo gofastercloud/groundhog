@@ -81,32 +81,36 @@ _BLOCKED_GIT_GLOBAL_PREFIXES: tuple[str, ...] = (
     "--work-tree",
 )
 
-# Dangerous `git push` flags that bypass branch restrictions, history safety, or hooks.
-_BLOCKED_PUSH_FLAGS: frozenset[str] = frozenset(
+# Explicit allowlist of safe `git push` options permitted before `--`.
+# Any unrecognised or abbreviated flag (e.g. `--al`, `--mir`, `--del`, `--no-veri`,
+# `--rep=origin`, `--prune`, `--follow-tags`) is rejected so Git's `parse_options`
+# prefix matching cannot bypass push guardrails.
+_ALLOWED_PUSH_LONG_FLAGS: frozenset[str] = frozenset(
     {
-        "--all",
-        "--mirror",
-        "--branches",
-        "--tags",
-        "--delete",
-        "-d",
-        "--force",
-        "-f",
-        "--force-with-lease",
-        "--force-if-includes",
-        "--no-verify",
-        "--receive-pack",
-        "--exec",
-        "--repo",
+        "--set-upstream",
+        "--verbose",
+        "--quiet",
+        "--dry-run",
+        "--porcelain",
+        "--progress",
+        "--no-progress",
+        "--atomic",
+        "--no-atomic",
+        "--thin",
+        "--no-thin",
+        "--verify",
+        "--ipv4",
+        "--ipv6",
+        "--signed",
+        "--no-signed",
     }
 )
-_BLOCKED_PUSH_PREFIXES: tuple[str, ...] = (
-    "--force-with-lease=",
-    "--receive-pack=",
-    "--exec=",
-    "--repo=",
+_ALLOWED_PUSH_LONG_PREFIXES: tuple[str, ...] = (
+    "--push-option=",
+    "--signed=",
+    "--recurse-submodules=",
 )
-_BLOCKED_PUSH_SHORT_FLAGS: frozenset[str] = frozenset({"d", "f"})
+_ALLOWED_PUSH_SHORT_FLAGS: frozenset[str] = frozenset({"u", "v", "q", "n", "4", "6", "o"})
 
 # Value-taking `gh` CLI flags by command context so flag values are never mistaken
 # for subcommands or extra `-R`/`--repo` arguments.
@@ -130,8 +134,12 @@ _GH_API_VALUE_LONG: frozenset[str] = frozenset(
     }
 )
 
+# Short flags that are unambiguously value-taking across non-`api` `gh` commands.
+# Deliberately excludes flags that are boolean on common subcommands such as
+# `-a` (`pr review --approve`, `workflow list --all`), `-p` (`release create --prerelease`),
+# `-f` (`pr create --fill`), `-d`/`-m`/`-r`/`-s` (`pr merge`).
 _GH_DEFAULT_VALUE_SHORT: frozenset[str] = frozenset(
-    {"R", "H", "A", "b", "F", "t", "q", "B", "l", "a", "p", "L", "S"}
+    {"R", "H", "A", "b", "F", "t", "q", "B", "l", "L", "S"}
 )
 _GH_DEFAULT_VALUE_LONG: frozenset[str] = frozenset(
     {
@@ -504,26 +512,29 @@ def validate_push_args(
         if tok == "--":
             end_of_options = True
             continue
-        if tok in _BLOCKED_PUSH_FLAGS or any(tok.startswith(p) for p in _BLOCKED_PUSH_PREFIXES):
-            return f"Blocked: agent-git refuses '{tok}' on git push."
-        if tok in {"-o", "--push-option"}:
+        if tok == "--push-option":
             skip_next = True
             continue
-        if tok.startswith("--push-option="):
+        if tok in _ALLOWED_PUSH_LONG_FLAGS or any(
+            tok.startswith(p) for p in _ALLOWED_PUSH_LONG_PREFIXES
+        ):
             continue
         if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
-            # Inspect bundled short options (e.g. `-uf`, `-ud`) while respecting `-o<val>`.
+            # Only allow safe bundled short options (`{u,v,q,n,4,6,o}`) while respecting `-o<val>`.
             for idx, ch in enumerate(tok[1:]):
                 if ch == "o":
                     if idx == len(tok) - 2:
                         skip_next = True
                     break
-                if ch in _BLOCKED_PUSH_SHORT_FLAGS:
+                if ch not in _ALLOWED_PUSH_SHORT_FLAGS:
                     return f"Blocked: agent-git refuses '-{ch}' in '{tok}' on git push."
             continue
         if tok.startswith("-"):
-            continue
+            return f"Blocked: agent-git refuses '{tok}' on git push."
         positional.append(tok)
+
+    if skip_next:
+        return "Blocked: git push option requires a value."
 
     # First positional is remote (if present); remaining are refspecs.
     refspecs = positional[1:] if len(positional) >= 2 else []

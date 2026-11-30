@@ -202,10 +202,63 @@ def test_validate_push_args_blocks_protected_and_non_agent_branches() -> None:
         ["push", "--", "origin", "main"],
         ["push", "--", "origin", "+agent/a/b"],
         ["push", "--", "origin", ":agent/a/b"],
+        # Abbreviated long options (Git parse_options prefix matching) & unallowlisted flags.
+        ["push", "--al"],
+        ["push", "--mir"],
+        ["push", "--del", "origin", "agent/a/b"],
+        ["push", "--bra"],
+        ["push", "--ta"],
+        ["push", "--no-veri", "origin", "agent/a/b"],
+        ["push", "--force-w", "origin", "agent/a/b"],
+        ["push", "--force-i", "origin", "agent/a/b"],
+        ["push", "--rec=/tmp/evil", "origin", "agent/a/b"],
+        ["push", "--ex=/tmp/evil", "origin", "agent/a/b"],
+        ["push", "--rep=origin", "main"],
+        ["push", "--prune", "origin", "agent/a/b"],
+        ["push", "--follow-tags", "origin", "agent/a/b"],
+        ["push", "--unknown-flag", "origin", "agent/a/b"],
+        ["push", "-x", "origin", "agent/a/b"],
+        ["push", "-ux", "origin", "agent/a/b"],
+        ["push", "-o"],
+        ["push", "--push-option"],
     ],
 )
 def test_validate_push_args_blocks_bypass_flags_and_refspecs(push_args: list[str]) -> None:
     assert validate_push_args(push_args, current_branch="agent/a/b") is not None
+
+
+def test_validate_push_args_allows_explicit_safe_flag_allowlist() -> None:
+    assert (
+        validate_push_args(
+            [
+                "push",
+                "--set-upstream",
+                "--verbose",
+                "--quiet",
+                "--dry-run",
+                "--porcelain",
+                "--progress",
+                "--atomic",
+                "--thin",
+                "--no-thin",
+                "--verify",
+                "--ipv4",
+                "--ipv6",
+                "--signed",
+                "--signed=if-asked",
+                "--no-signed",
+                "--recurse-submodules=check",
+                "--push-option=ci.skip",
+                "--push-option",
+                "merge_request.create",
+                "-uvqn46",
+                "origin",
+                "agent/a/b",
+            ],
+            current_branch="main",
+        )
+        is None
+    )
 
 
 def test_validate_push_args_handles_at_shorthand_push_options_and_double_dash() -> None:
@@ -382,6 +435,55 @@ def test_extract_repo_flag_supports_attached_and_ignores_flag_values() -> None:
     assert _extract_repo_flag(["pr", "list", "-R", "github.com/acme/widget"]) == "acme/widget"
     assert _extract_repo_flag(["pr", "comment", "1", "--body", "-R acme/other"]) is None
     assert _extract_repo_flag(["pr", "view", "1", "--", "-R", "acme/other"]) is None
+
+
+def test_gh_boolean_short_flags_do_not_swallow_repo_or_fail_at_end() -> None:
+    policies = {"acme/gated": "human-review"}
+
+    # `pr review -a` (`--approve`) at end of argv and before `-R` must work cleanly.
+    assert _extract_repo_flag(["pr", "review", "12", "--repo", "acme/gated", "-a"]) == "acme/gated"
+    assert (
+        validate_gh_args(
+            ["pr", "review", "12", "--repo", "acme/gated", "-a"],
+            repo_slug="acme/gated",
+            repo_policies=policies,
+        )
+        is None
+    )
+    assert _extract_repo_flag(["pr", "review", "-a", "-R", "acme/gated", "12"]) == "acme/gated"
+    assert (
+        validate_gh_args(
+            ["pr", "review", "-a", "-R", "acme/gated", "12"],
+            repo_slug="acme/gated",
+            repo_policies=policies,
+        )
+        is None
+    )
+    with pytest.raises(ValueError, match="duplicate -R/--repo"):
+        _extract_repo_flag(["pr", "review", "-a", "-R", "acme/gated", "-R", "acme/other", "12"])
+
+    # `release create -p` (`--prerelease`) at end of argv and before `-R` must work cleanly.
+    assert _extract_repo_flag(["release", "create", "v1.0", "-p"]) is None
+    assert (
+        validate_gh_args(
+            ["release", "create", "v1.0", "-p"],
+            repo_slug="acme/gated",
+            repo_policies=policies,
+        )
+        is None
+    )
+    assert (
+        _extract_repo_flag(["release", "create", "-p", "-R", "acme/gated", "v1.0"]) == "acme/gated"
+    )
+    # Inside `gh api`, `-p` (`--preview`) still consumes its value without shifting the endpoint.
+    assert (
+        validate_gh_args(
+            ["api", "-p", "corsair", "repos/acme/gated/pulls/1/merge"],
+            repo_slug="acme/gated",
+            repo_policies=policies,
+        )
+        is not None
+    )
 
 
 @pytest.mark.parametrize(
