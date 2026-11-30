@@ -190,6 +190,7 @@ assert_contains "$DEFAULT_VARS" 'codex_enabled: false'
 assert_contains "$DEFAULT_VARS" 'agent_git_enabled: false'
 assert_contains "$DEFAULT_VARS" 'agency_enabled: false'
 [[ -f "$ROOT/ansible/roles/agency/tasks/main.yml" ]] || fail "missing ansible/roles/agency/tasks/main.yml"
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-gtq, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: ""}'
 CLAUDE_TEMPLATE="$ROOT/ansible/roles/claude_code/templates/baseline-settings.json.j2"
 assert_contains "$CLAUDE_TEMPLATE" '"allowUnsandboxedCommands": false'
 assert_contains "$CLAUDE_TEMPLATE" '"denyRead": ['

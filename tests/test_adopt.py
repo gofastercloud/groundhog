@@ -310,3 +310,17 @@ def test_managed_bin_names_includes_agency_kb_and_clean_removes_it(
 
     assert cmd_clean(paths, dry_run=False) == 0
     assert not kb_bin.exists()
+
+
+def test_managed_bin_names_includes_agency_gtq_and_clean_removes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert "agency-gtq" in MANAGED_BIN_NAMES
+    paths = _make_fake_repo(tmp_path)
+    paths.local_bin_dir.mkdir(parents=True)
+    gtq_bin = paths.local_bin_dir / "agency-gtq"
+    gtq_bin.write_text("#!/usr/bin/env bash\n# Managed by Groundhog\n", encoding="utf-8")
+    monkeypatch.setattr("groundhog.adopt.cmd_unlink", lambda _: 0)
+
+    assert cmd_clean(paths, dry_run=False) == 0
+    assert not gtq_bin.exists()

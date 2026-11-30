@@ -1,7 +1,7 @@
 ---
 # agency — Vendor-agnostic autonomous software-agency harness integration (opt-in).
 # Links canonical groundhog-agency skills (spec, next, handoff) into Claude Code,
-# Antigravity, and Codex, and installs ~/.local/bin/agency-{install,dash,report}.
+# Antigravity, and Codex, and installs ~/.local/bin/agency-{install,dash,gtq,report,kb}.
 
 - name: Check that agency_repo_dir is configured and present
   ansible.builtin.stat:
@@ -32,6 +32,7 @@
   loop:
     - {name: agency-install, script: "{{ agency_repo_dir }}/install.py", extra: ""}
     - {name: agency-dash, script: "{{ agency_repo_dir }}/harness/.claude/hooks/dash.py", extra: ""}
+    - {name: agency-gtq, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: ""}
     - {name: agency-report, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: "report"}
     - {name: agency-kb, script: "{{ agency_repo_dir }}/harness/.claude/hooks/kb.py", extra: ""}
 
