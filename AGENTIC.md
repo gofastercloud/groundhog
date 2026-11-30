@@ -94,7 +94,7 @@ agent-box --net --memory 8g --image python:3.13-slim
 
 ## 5. Vendor-agnostic autonomous agency (`groundhog-agency`)
 
-Enable `agency_enabled: true` and `agent_git_enabled: true` to link all 9 canonical `groundhog-agency` skills (`/spec`, `/next`, `/next-all`, `/full-auto`, `/architect`, `/frontend-design`, `/research`, `/retro`, `/handoff`) into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`, install the 4 CLI wrappers (`agency-install`, `agency-dash`, `agency-report`, `agency-kb`), and back your cross-project BM25 knowledge base (`~/.agency-kb`) in `custom/agency-kb/` for cross-Mac sync:
+Enable `agency_enabled: true` and `agent_git_enabled: true` to link all 9 canonical `groundhog-agency` skills (`/spec`, `/next`, `/next-all`, `/full-auto`, `/architect`, `/frontend-design`, `/research`, `/retro`, `/handoff`) into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`, install the 5 CLI wrappers (`agency-install`, `agency-dash`, `agency-report`, `agency-kb`, `agency-gtq`), and back your cross-project BM25 knowledge base (`~/.agency-kb`) in `custom/agency-kb/` for cross-Mac sync:
 
 ```nu
 # One-command repo onboarding (files, readiness pre-flight, CODEOWNERS, labels, signed ruleset, setup PR)

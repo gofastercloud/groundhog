@@ -14,13 +14,13 @@ Use `agent-git` and `agent-gh` for **all** autonomous Git commits, pushes, and G
 
 ## How It Works
 - **Commit signing**: `agent-git` signs every commit with the dedicated, revocable signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`) under the zero-privilege bot committer identity, producing `Verified` commits on every branch without touching Secretive.
-- **Repo-scoped auth**: `agent-git` and `agent-gh` mint a **1-hour, single-repository** GitHub App installation token on demand from macOS Keychain.
+- **Repo-scoped auth**: `agent-git` and `agent-gh` mint a **1-hour, single-repository** GitHub App installation token on demand from a GitHub App private key stored in macOS Keychain.
 - **Human workflow untouched**: The repo's `.git/config` and global `~/.gitconfig` are never modified.
 - **Trust boundary**: Local `agent-git` / `agent-gh` checks are defence-in-depth guardrails running under the same UID as the agent; **server-side GitHub Branch Rulesets** (signed commits, protected `main`/`master`, required human reviews) remain the authoritative enforcement boundary.
 
 ## Standard Workflow
 
-Run every `agent-git` and `agent-gh` invocation as a **standalone command** — avoid inline `VAR=...` prefixes and avoid chaining multiple commands with `&&` or `;` so agent approval prefix-matching stays predictable and audit logs stay clean.
+Invoke every allowlisted wrapper (`agent-git`, `agent-gh`, `agency-kb`, `agency-gtq`, `agency-install`) as a bare, **standalone command** — never wrap or chain it with pipes (`|`), `&&`, `;`, command substitutions (`$(...)`), inline `VAR=...` prefixes, or full binary paths (`~/.local/bin/...` or `/Users/<name>/...`). Keeping each invocation bare and standalone preserves agent prefix-approval matching and clean audit logs.
 
 1. **Create an `agent/*` branch** (never commit or push directly to `main` or `master`):
    ```nu
