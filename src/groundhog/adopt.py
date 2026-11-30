@@ -40,6 +40,7 @@ MANAGED_BIN_NAMES: tuple[str, ...] = (
     "agent-box",
     "agency-install",
     "agency-dash",
+    "agency-gtq",
     "agency-kb",
     "agency-report",
     "interactive-shell",
