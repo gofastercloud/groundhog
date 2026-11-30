@@ -105,12 +105,31 @@ def --env gwt [action?: string, branch?: string, --sesh (-s)] {
       ^git worktree add -b $branch $dir
       let inc = ($root | path join ".worktreeinclude")
       if ($inc | path exists) {
+        let root_expanded = ($root | path expand)
+        let dir_expanded = ($dir | path expand)
+        let root_prefix = $"($root_expanded)/"
+        let dir_prefix = $"($dir_expanded)/"
         for rel in (open --raw $inc | lines | each { str trim } | where {|l| ($l | is-not-empty) and (not ($l | str starts-with "#")) }) {
-          let src = ($root | path join $rel)
-          let dst = ($dir | path join $rel)
+          if ($rel | str starts-with "/") or (".." in ($rel | path split)) {
+            print -e $"gwt: skipping unsafe .worktreeinclude entry: ($rel)"
+            continue
+          }
+          let src = ($root_expanded | path join $rel)
+          let dst = ($dir_expanded | path join $rel)
+          if ($src | path type) == "symlink" or ($dst | path type) == "symlink" {
+            print -e $"gwt: skipping symlink in .worktreeinclude: ($rel)"
+            continue
+          }
           if ($src | path exists) {
-            mkdir ($dst | path dirname)
-            cp -r $src $dst
+            let src_expanded = ($src | path expand)
+            let dst_expanded = ($dst | path expand)
+            let dst_parent = ($dst_expanded | path dirname | path expand)
+            if (not ($src_expanded | str starts-with $root_prefix)) or (not ($dst_expanded | str starts-with $dir_prefix)) or (($dst_parent != $dir_expanded) and (not ($dst_parent | str starts-with $dir_prefix))) {
+              print -e $"gwt: skipping out-of-tree .worktreeinclude path: ($rel)"
+              continue
+            }
+            mkdir ($dst_expanded | path dirname)
+            cp -r $src_expanded $dst_expanded
           }
         }
       }
