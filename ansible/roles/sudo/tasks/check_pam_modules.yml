@@ -2,22 +2,89 @@
 # check_pam_modules.yml — Shared pre/post PAM safety guard for roles/sudo.
 # macOS PAM fails closed: one missing module path, even on a "sufficient"
 # line, stops sudo and the admin password dialog from working at all.
+# It also enforces that every referenced .so module and every ancestor directory
+# up to / is owned by root (UID 0) and not group/world-writable, preventing
+# unprivileged local privilege escalation via PAM modules.
 # Runs without become (the files are world-readable), so it still explains
 # the problem when sudo is already broken.
 
-- name: Check PAM only references modules that exist
-  ansible.builtin.shell: |
-    set -eu
-    missing=0
-    for f in /etc/pam.d/sudo /etc/pam.d/sudo_local /etc/pam.d/authorization; do
-      [ -f "$f" ] || continue
-      for mod in $(awk '!/^[[:space:]]*#/ { for (i = 1; i <= NF; i++) if ($i ~ /^\/.*\.so$/) print $i }' "$f"); do
-        if [ ! -f "$mod" ]; then
-          echo "$f loads $mod, which does not exist"
-          missing=1
+- name: Check PAM only references existing, root-owned modules
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      check_ownership={{ (sudo_pam_check_ownership | default(true) | bool) | ternary(1, 0) }}
+      failed=0
+
+      check_root_safe() {
+        local label=$1
+        local target=$2
+        local uid mode perm_octal link_uid
+        uid=$(stat -L -f '%u' "$target")
+        mode=$(stat -L -f '%Lp' "$target")
+        perm_octal=$((8#$mode))
+        if [ "$uid" -ne 0 ]; then
+          echo "$label references $target, owned by UID $uid (must be root/0)" >&2
+          return 1
         fi
+        if [ $((perm_octal & 022)) -ne 0 ]; then
+          echo "$label references $target, mode $mode (must not be group/world-writable)" >&2
+          return 1
+        fi
+        if [ -L "$target" ]; then
+          link_uid=$(stat -f '%u' "$target")
+          if [ "$link_uid" -ne 0 ]; then
+            echo "$label references symlink $target, owned by UID $link_uid (must be root/0)" >&2
+            return 1
+          fi
+        fi
+        return 0
+      }
+
+      check_ancestors() {
+        local label=$1
+        local dir=$2
+        local rc=0
+        while true; do
+          if ! check_root_safe "$label" "$dir"; then
+            rc=1
+          fi
+          if [ "$dir" = "/" ]; then
+            break
+          fi
+          dir=$(dirname "$dir")
+        done
+        return "$rc"
+      }
+
+      for f in /etc/pam.d/sudo /etc/pam.d/sudo_local /etc/pam.d/authorization; do
+        [ -f "$f" ] || continue
+        while IFS= read -r mod; do
+          [ -n "$mod" ] || continue
+          if [ ! -f "$mod" ]; then
+            echo "$f loads $mod, which does not exist" >&2
+            failed=1
+            continue
+          fi
+          if [ "$check_ownership" -eq 1 ]; then
+            if ! check_root_safe "$f" "$mod"; then
+              failed=1
+            fi
+            if ! check_ancestors "$f" "$(dirname "$mod")"; then
+              failed=1
+            fi
+            real_mod=$(realpath "$mod")
+            if [ "$real_mod" != "$mod" ]; then
+              if ! check_root_safe "$f" "$real_mod"; then
+                failed=1
+              fi
+              if ! check_ancestors "$f" "$(dirname "$real_mod")"; then
+                failed=1
+              fi
+            fi
+          fi
+        done < <(awk '!/^[[:space:]]*#/ { for (i = 1; i <= NF; i++) if ($i ~ /^\/.*\.so$/) print $i }' "$f")
       done
-    done
-    exit "$missing"
+      exit "$failed"
+    executable: /bin/bash
   changed_when: false
   check_mode: false

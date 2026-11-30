@@ -3,17 +3,23 @@
 #
 # Laptops get TouchID (pam_tid.so) for convenient sudo.
 # Desktops skip TouchID (no hardware) to avoid duplicate prompts.
-# Optional extras, added only when their module is installed:
+# Optional extras, staged under root-owned /usr/local/lib/pam when installed:
 #   - pam_reattach (Touch ID inside tmux)
-#   - pam_u2f (YubiKey) when yubikey_enabled and ~/.config/Yubico/u2f_keys exists
+#   - pam_u2f (YubiKey) + its non-system Homebrew dylibs and /etc/Yubico/u2f_keys
+#     when yubikey_enabled and ~/.config/Yubico/u2f_keys exists
 #   - pam_immurok (immurok fingerprint key) when immurok_enabled and installed
 #
 # Everything is rendered from templates/sudo_local.j2 into /etc/pam.d/sudo_local
 # (Apple's recommended location that survives macOS upgrades). Deleting
 # /etc/pam.d/sudo_local restores default macOS sudo.
 
+# Pre-check verifies existence only so existing machines migrating away from
+# user-owned Homebrew PAM paths can apply this role; the post-check enforces
+# root ownership and non-writable permissions across all referenced modules.
 - name: Verify existing PAM module paths before rendering sudo_local
   ansible.builtin.include_tasks: check_pam_modules.yml
+  vars:
+    sudo_pam_check_ownership: false
 
 - name: Resolve Homebrew prefix for PAM modules
   ansible.builtin.command:
@@ -43,6 +49,172 @@
       {{ ((yubikey_enabled | default(false) | bool)
          and sudo_pam_stats.results[1].stat.exists
          and sudo_pam_stats.results[2].stat.exists) | bool }}
+
+- name: Ensure root-owned PAM module directory exists
+  ansible.builtin.file:
+    path: /usr/local/lib/pam
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+    follow: false
+  become: true
+
+- name: Stage pam_reattach.so into /usr/local/lib/pam
+  ansible.builtin.copy:
+    src: "{{ sudo_brew_prefix }}/opt/pam-reattach/lib/pam/pam_reattach.so"
+    dest: /usr/local/lib/pam/pam_reattach.so
+    remote_src: true
+    owner: root
+    group: wheel
+    mode: "0444"
+  become: true
+  when: sudo_pam_stats.results[0].stat.exists
+
+- name: Ensure /etc/Yubico directory exists
+  ansible.builtin.file:
+    path: /etc/Yubico
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+    follow: false
+  become: true
+  when: sudo_yubikey_active
+
+- name: Install root-owned /etc/Yubico/u2f_keys
+  ansible.builtin.copy:
+    src: "{{ home_dir }}/.config/Yubico/u2f_keys"
+    dest: /etc/Yubico/u2f_keys
+    remote_src: true
+    owner: root
+    group: wheel
+    mode: "0400"
+  become: true
+  when: sudo_yubikey_active
+
+# Copy pam_u2f.so and every transitive non-system Homebrew dylib into root-owned
+# /usr/local/lib/pam so sudo never loads a user-writable Mach-O binary.
+- name: Stage pam_u2f.so and its Homebrew dylibs into /usr/local/lib/pam
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      brew_prefix={{ sudo_brew_prefix | quote }}
+      src_mod="${brew_prefix}/opt/pam-u2f/lib/pam/pam_u2f.so"
+      dest_dir="/usr/local/lib/pam"
+
+      if [ -L "$dest_dir" ] || [ ! -d "$dest_dir" ]; then
+        echo "Refusing to stage PAM modules: ${dest_dir} must be a real directory" >&2
+        exit 1
+      fi
+
+      staging_dir=$(mktemp -d "${dest_dir}/.pam-u2f-stage.XXXXXX")
+      tmp_target=""
+      trap 'rm -rf "$staging_dir"; [ -n "$tmp_target" ] && rm -f "$tmp_target"' EXIT
+      chmod 0700 "$staging_dir"
+
+      queue=("$src_mod")
+      queue_len=1
+      seen_bases=""
+      idx=0
+      while [ "$idx" -lt "$queue_len" ]; do
+        cur="${queue[$idx]}"
+        idx=$((idx + 1))
+        base=$(basename "$cur")
+        case "$seen_bases" in
+          *"|${base}|"*) continue ;;
+        esac
+        seen_bases="${seen_bases}|${base}|"
+
+        cp -L "$cur" "${staging_dir}/${base}"
+        chmod 0644 "${staging_dir}/${base}"
+
+        while IFS= read -r dep; do
+          [ -n "$dep" ] || continue
+          case "$dep" in
+            "${dest_dir}"/*) continue ;;
+            "${brew_prefix}"/*)
+              queue+=("$dep")
+              queue_len=$((queue_len + 1))
+              ;;
+          esac
+        done < <(otool -L "$cur" | awk 'NR > 1 { print $1 }')
+      done
+
+      install_staged() {
+        local staged=$1
+        local base target need_install
+        base=$(basename "$staged")
+
+        if [ -n "$(otool -D "$staged" | awk 'NR == 2')" ]; then
+          install_name_tool -id "${dest_dir}/${base}" "$staged"
+        fi
+
+        while IFS= read -r dep; do
+          [ -n "$dep" ] || continue
+          case "$dep" in
+            "${dest_dir}"/*) continue ;;
+            "${brew_prefix}"/*)
+              install_name_tool -change "$dep" "${dest_dir}/$(basename "$dep")" "$staged"
+              ;;
+          esac
+        done < <(otool -L "$staged" | awk 'NR > 1 { print $1 }')
+
+        while IFS= read -r dep; do
+          [ -n "$dep" ] || continue
+          case "$dep" in
+            /usr/lib/* | /System/Library/* | "${dest_dir}"/*) ;;
+            *)
+              echo "Refusing to install ${base}: unexpected dylib reference ${dep}" >&2
+              exit 1
+              ;;
+          esac
+        done < <(otool -L "$staged" | awk 'NR > 1 { print $1 }')
+
+        codesign -s - --force "$staged"
+        codesign --verify "$staged"
+
+        target="${dest_dir}/${base}"
+        if [ -d "$target" ] && [ ! -L "$target" ]; then
+          echo "Refusing to overwrite directory at ${target}" >&2
+          exit 1
+        fi
+
+        need_install=0
+        if [ ! -f "$target" ] || [ -L "$target" ]; then
+          need_install=1
+        elif ! cmp -s "$staged" "$target"; then
+          need_install=1
+        elif [ "$(stat -f '%u:%g:%Lp' "$target")" != "0:0:444" ]; then
+          need_install=1
+        fi
+
+        if [ "$need_install" -eq 1 ]; then
+          tmp_target=$(mktemp "${dest_dir}/.${base}.tmp.XXXXXX")
+          install -o root -g wheel -m 0444 "$staged" "$tmp_target"
+          mv -fh "$tmp_target" "$target"
+          tmp_target=""
+          changed=1
+        fi
+      }
+
+      # Install dependency dylibs before pam_u2f.so so sudo never sees a
+      # rewritten bundle pointing at an uninstalled library.
+      changed=0
+      for staged in "${staging_dir}"/*; do
+        [ "$(basename "$staged")" = "pam_u2f.so" ] && continue
+        install_staged "$staged"
+      done
+      install_staged "${staging_dir}/pam_u2f.so"
+
+      if [ "$changed" -eq 1 ]; then
+        echo "CHANGED"
+      fi
+    executable: /bin/bash
+  register: sudo_pam_u2f_stage
+  changed_when: "'CHANGED' in sudo_pam_u2f_stage.stdout"
+  become: true
+  when: sudo_yubikey_active
 
 - name: Install /etc/pam.d/sudo_local
   ansible.builtin.template:
@@ -77,3 +249,4 @@
 
 - name: Re-check PAM module paths after rendering sudo_local
   ansible.builtin.include_tasks: check_pam_modules.yml
+  when: not ansible_check_mode

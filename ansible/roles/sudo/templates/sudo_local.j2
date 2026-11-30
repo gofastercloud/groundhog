@@ -17,13 +17,13 @@
 # to restore the default sudo behaviour. Ansible keeps timestamped backups of
 # previous versions next to this file.
 {% if sudo_pam_reattach_present %}
-auth       optional       {{ sudo_brew_prefix }}/opt/pam-reattach/lib/pam/pam_reattach.so
+auth       optional       /usr/local/lib/pam/pam_reattach.so
 {% endif %}
 {% if sudo_immurok_present %}
 auth       sufficient     /usr/local/lib/pam/pam_immurok.so
 {% endif %}
 {% if sudo_yubikey_active %}
-auth       sufficient     {{ sudo_brew_prefix }}/opt/pam-u2f/lib/pam/pam_u2f.so cue
+auth       sufficient     /usr/local/lib/pam/pam_u2f.so cue authfile=/etc/Yubico/u2f_keys
 {% endif %}
 {% if machine_profile == 'laptop' %}
 auth       sufficient     pam_tid.so
