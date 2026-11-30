@@ -2,7 +2,7 @@
 # Managed by Groundhog (ansible/roles/agency) — do not edit directly.
 set -euo pipefail
 {% if item.extra %}
-exec python3 -I "{{ item.script }}" {{ item.extra }} "$@"
+exec python3 -I {{ item.script | quote }} {{ item.extra | quote }} "$@"
 {% else %}
-exec python3 -I "{{ item.script }}" "$@"
+exec python3 -I {{ item.script | quote }} "$@"
 {% endif %}

@@ -57,6 +57,21 @@ def merge_claude_settings(
     sandbox["enabled"] = True
     sandbox["allowUnsandboxedCommands"] = False
 
+    baseline_deny_read = baseline.get("sandbox", {}).get("filesystem", {}).get("denyRead", [])
+    if isinstance(baseline_deny_read, list) and baseline_deny_read:
+        fs = sandbox.setdefault("filesystem", {})
+        if not isinstance(fs, dict):
+            fs = {}
+            sandbox["filesystem"] = fs
+        existing_deny_read = fs.get("denyRead", [])
+        merged_deny_read: list[str] = (
+            list(existing_deny_read) if isinstance(existing_deny_read, list) else []
+        )
+        for path in baseline_deny_read:
+            if path not in merged_deny_read:
+                merged_deny_read.append(path)
+        fs["denyRead"] = sorted(set(merged_deny_read))
+
     # Merge deny rules while preserving extra user rules
     perms = merged.setdefault("permissions", {})
     if not isinstance(perms, dict):

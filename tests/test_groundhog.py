@@ -185,6 +185,29 @@ def test_merge_claude_settings_preserves_user_prefs_and_is_idempotent(tmp_path: 
     assert saved["hooks"]["PostToolUse"] == [{"matcher": "Custom"}]
     assert merge_claude_settings_file(target_path, baseline_path) is False
 
+    # Merging sandbox.filesystem.denyRead preserves user entries and is idempotent
+    fs_baseline = {
+        **baseline,
+        "sandbox": {
+            "enabled": True,
+            "allowUnsandboxedCommands": False,
+            "filesystem": {"denyRead": ["~/.config/groundhog", "~/.ssh"]},
+        },
+    }
+    fs_current = {
+        "sandbox": {"filesystem": {"denyRead": ["~/.custom-vault", "~/.ssh"]}},
+    }
+    fs_merged, fs_changed = merge_claude_settings(fs_current, fs_baseline)
+    assert fs_changed is True
+    assert fs_merged["sandbox"]["filesystem"]["denyRead"] == [
+        "~/.config/groundhog",
+        "~/.custom-vault",
+        "~/.ssh",
+    ]
+    fs_merged2, fs_changed2 = merge_claude_settings(fs_merged, fs_baseline)
+    assert fs_changed2 is False
+    assert fs_merged2 == fs_merged
+
 
 def test_init_custom_and_verify_custom_end_to_end(tmp_path: Path) -> None:
     repo = tmp_path / "groundhog"

@@ -38,14 +38,20 @@
 
 - name: Allow SSH through application firewall
   ansible.builtin.command:
-    cmd: /usr/libexec/ApplicationFirewall/socketfilterfw --add /usr/sbin/sshd
+    argv:
+      - /usr/libexec/ApplicationFirewall/socketfilterfw
+      - --add
+      - /usr/sbin/sshd
   become: true
   changed_when: false
   when: remote_login_enabled | bool
 
 - name: Unblock SSH in application firewall
   ansible.builtin.command:
-    cmd: /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp /usr/sbin/sshd
+    argv:
+      - /usr/libexec/ApplicationFirewall/socketfilterfw
+      - --unblockapp
+      - /usr/sbin/sshd
   become: true
   changed_when: false
   when: remote_login_enabled | bool
@@ -60,14 +66,20 @@
 
 - name: Allow Mosh server through application firewall
   ansible.builtin.command:
-    cmd: /usr/libexec/ApplicationFirewall/socketfilterfw --add {{ macos_defaults_mosh_prefix.stdout }}/bin/mosh-server
+    argv:
+      - /usr/libexec/ApplicationFirewall/socketfilterfw
+      - --add
+      - "{{ macos_defaults_mosh_prefix.stdout }}/bin/mosh-server"
   become: true
   changed_when: false
   when: remote_login_enabled | bool and mosh_enabled | bool
 
 - name: Unblock Mosh server in application firewall
   ansible.builtin.command:
-    cmd: /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp {{ macos_defaults_mosh_prefix.stdout }}/bin/mosh-server
+    argv:
+      - /usr/libexec/ApplicationFirewall/socketfilterfw
+      - --unblockapp
+      - "{{ macos_defaults_mosh_prefix.stdout }}/bin/mosh-server"
   become: true
   changed_when: false
   when: remote_login_enabled | bool and mosh_enabled | bool
@@ -76,6 +88,8 @@
   ansible.builtin.template:
     src: sshd-hardening.conf.j2
     dest: /etc/ssh/sshd_config.d/050-hardening.conf
+    owner: root
+    group: wheel
     mode: "0644"
   become: true
   notify: Restart sshd

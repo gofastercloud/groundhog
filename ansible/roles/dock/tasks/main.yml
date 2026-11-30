@@ -34,7 +34,11 @@
 
 - name: Add Dock apps
   ansible.builtin.command:
-    cmd: "dockutil --add '{{ item }}' --no-restart"
+    argv:
+      - dockutil
+      - --add
+      - "{{ item }}"
+      - --no-restart
   loop: "{{ dock_apps }}"
   changed_when: true
   when: dock_needs_rebuild | bool

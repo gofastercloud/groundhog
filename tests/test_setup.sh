@@ -149,11 +149,12 @@ git -C "$ROOT" check-ignore -q "custom/config.yml" || fail "custom/ overlay must
 git -C "$ROOT" check-ignore -q "vscode/Library/Application Support/Code/User/globalStorage/state.vscdb" || fail "VS Code storage must be gitignored"
 git -C "$ROOT" check-ignore -q "vscode/Library/Application Support/Code/User/settings.json" && fail "VS Code settings.json must stay tracked"
 
-# Supply-chain cooldowns (uv, mise, npm) & global Git hardening
+# Supply-chain cooldowns (uv, mise, npm, bun) & global Git hardening
 assert_contains "$ROOT/ansible/roles/dev_tools/templates/uv.toml.j2" 'exclude-newer = "7 days"'
 assert_contains "$ROOT/ansible/roles/dev_tools/templates/mise.toml.j2" 'minimum_release_age = "7d"'
 assert_contains "$ROOT/ansible/roles/dev_tools/templates/npmrc.j2" 'ignore-scripts=true'
 assert_contains "$ROOT/ansible/roles/dev_tools/templates/npmrc.j2" 'min-release-age=7'
+assert_contains "$ROOT/ansible/roles/dev_tools/templates/bunfig.toml.j2" 'minimumReleaseAge = 604800'
 assert_contains "$ROOT/git/.gitconfig" 'fsckObjects = true'
 assert_contains "$ROOT/git/.gitconfig" 'allow = user'
 assert_contains "$ROOT/git/.gitconfig" 'templateDir = ~/.config/git/template'
@@ -162,15 +163,20 @@ assert_contains "$ROOT/git/.gitconfig" 'templateDir = ~/.config/git/template'
 assert_not_contains "$HOMEBREW_ROLE" 'failed_when: false'
 assert_not_contains "$ROOT/ansible/roles/dock/tasks/main.yml" 'failed_when: false'
 assert_not_contains "$MACOS_DEFAULTS_ROLE" 'ignore_errors: true'
-assert_contains "$HOMEBREW_ROLE" 'brew bundle check --no-upgrade'
-assert_contains "$HOMEBREW_ROLE" 'brew bundle install --no-upgrade'
+assert_contains "$HOMEBREW_ROLE" '- bundle'
+assert_contains "$HOMEBREW_ROLE" '- install'
+assert_contains "$HOMEBREW_ROLE" '- check'
+assert_contains "$HOMEBREW_ROLE" '- --no-upgrade'
 assert_contains "$HOMEBREW_ROLE" 'custom/Brewfile'
 assert_contains "$ROOT/ansible/setup.yml" 'ansible_python_interpreter: "{{ ansible_playbook_python }}"'
 assert_contains "$ROOT/ansible/setup.yml" 'custom/config.yml'
 assert_contains "$ROOT/ansible/setup.yml" 'custom/tasks.yml'
+assert_not_contains "$ROOT/ansible/setup.yml" '/tmp/finalise.sh'
+assert_contains "$ROOT/ansible/setup.yml" '.cache/groundhog/finalise.sh'
 assert_contains "$DEV_TOOLS_ROLE" 'src: uv.toml.j2'
 assert_contains "$DEV_TOOLS_ROLE" 'src: pip.conf.j2'
 assert_contains "$DEV_TOOLS_ROLE" 'src: npmrc.j2'
+assert_contains "$DEV_TOOLS_ROLE" 'src: bunfig.toml.j2'
 assert_contains "$DEV_TOOLS_ROLE" 'src: mise.toml.j2'
 assert_contains "$DEV_TOOLS_ROLE" 'cmd: mise install --yes'
 
@@ -186,6 +192,14 @@ assert_contains "$DEFAULT_VARS" 'agency_enabled: false'
 [[ -f "$ROOT/ansible/roles/agency/tasks/main.yml" ]] || fail "missing ansible/roles/agency/tasks/main.yml"
 CLAUDE_TEMPLATE="$ROOT/ansible/roles/claude_code/templates/baseline-settings.json.j2"
 assert_contains "$CLAUDE_TEMPLATE" '"allowUnsandboxedCommands": false'
+assert_contains "$CLAUDE_TEMPLATE" '"denyRead": ['
+assert_contains "$CLAUDE_TEMPLATE" '"~/.config/groundhog"'
+assert_contains "$CLAUDE_TEMPLATE" '"Read(~/.config/groundhog/**)"'
+assert_contains "$CLAUDE_TEMPLATE" '"Edit(~/.config/groundhog/**)"'
+assert_contains "$CLAUDE_TEMPLATE" '"Write(~/.config/groundhog/**)"'
+assert_contains "$CLAUDE_TEMPLATE" '"Read(./**/.env)"'
+assert_contains "$CLAUDE_TEMPLATE" '"Read(./**/.env.*)"'
+assert_contains "$CLAUDE_TEMPLATE" 'ruff format -q -- \"$f\"'
 assert_contains "$CLAUDE_TEMPLATE" '"Bash(git push --force-with-lease:*)"'
 assert_contains "$CLAUDE_TEMPLATE" '"Edit(~/.ssh/**)"'
 assert_contains "$CLAUDE_TEMPLATE" '"Write(~/.aws/**)"'
@@ -247,8 +261,10 @@ assert_contains "$YUBIKEY_ROLE" 'when: yubikey_enabled | default(false) | bool'
 assert_contains "$TMUX_CONF" 'set -g status-interval 30'
 assert_contains "$TMUX_CONF" 'sesh connect'
 assert_contains "$TMUX_CONF" 'groundhog tmux-copy-last #{pane_id}'
+assert_contains "$TMUX_CONF" 'catppuccin/tmux#b2f219c00609ea1772bcfbdae0697807184743e4'
 assert_contains "$TMUX_CONF" 'tmux-battery#43832651ede43f54dcf0588727c1957fe648d57d'
 assert_contains "$TMUX_CONF" 'tmux-yank#acfd36e4fcba99f8310a7dfb432111c242fe7392'
+assert_contains "$ROOT/nvim/.config/nvim/init.lua" '306a05526ada86a7b30af95c5cc81ffba93fef97'
 pam_order=$(grep -oE 'pam_(reattach|immurok|u2f|tid)\.so' "$SUDO_LOCAL_TEMPLATE" | grep -v '^$' | awk '!seen[$0]++' | tr '\n' ' ')
 if [ "$pam_order" != "pam_reattach.so pam_immurok.so pam_u2f.so pam_tid.so " ]; then
     fail "sudo_local.j2 PAM order wrong: $pam_order"

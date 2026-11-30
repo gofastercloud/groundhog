@@ -20,6 +20,7 @@ __pycache__/
 # Sensitive files (should never be committed)
 *.pem
 *.key
+*.p8
 *.p12
 *.pfx
 *.keystore
@@ -29,7 +30,9 @@ __pycache__/
 *.secret
 .secrets
 id_rsa*
-id_ed25519
+id_ed25519*
+id_ecdsa*
+agent_sign_ed25519
 credentials.json
 service-account*.json
 
