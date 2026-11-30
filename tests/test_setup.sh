@@ -226,11 +226,23 @@ assert_contains "$POWER_ROLE" 'cmd: pmset -a networkoversleep 0'
 
 # PAM order, deduplicated PAM check & sudo validation
 SUDO_LOCAL_TEMPLATE="$ROOT/ansible/roles/sudo/templates/sudo_local.j2"
-[[ -f "$ROOT/ansible/roles/sudo/tasks/check_pam_modules.yml" ]] || fail "missing check_pam_modules.yml"
+SUDO_CHECK_PAM="$ROOT/ansible/roles/sudo/tasks/check_pam_modules.yml"
+[[ -f "$SUDO_CHECK_PAM" ]] || fail "missing check_pam_modules.yml"
 assert_contains "$SUDO_ROLE" 'include_tasks: check_pam_modules.yml'
+assert_contains "$SUDO_ROLE" 'path: /usr/local/lib/pam'
+assert_contains "$SUDO_ROLE" 'dest: /usr/local/lib/pam/pam_reattach.so'
+assert_contains "$SUDO_ROLE" 'dest: /etc/Yubico/u2f_keys'
+assert_contains "$SUDO_ROLE" 'install_name_tool'
+assert_contains "$SUDO_ROLE" 'codesign -s - --force'
 assert_contains "$SUDO_ROLE" 'src: sudo_local.j2'
 assert_contains "$SUDO_ROLE" 'dest: /etc/pam.d/sudo_local'
 assert_contains "$SUDO_ROLE" 'validate: /usr/sbin/visudo -cf %s'
+assert_not_contains "$SUDO_LOCAL_TEMPLATE" 'sudo_brew_prefix'
+assert_not_contains "$SUDO_LOCAL_TEMPLATE" '/opt/homebrew'
+assert_contains "$SUDO_LOCAL_TEMPLATE" '/usr/local/lib/pam/pam_reattach.so'
+assert_contains "$SUDO_LOCAL_TEMPLATE" '/usr/local/lib/pam/pam_u2f.so cue authfile=/etc/Yubico/u2f_keys'
+assert_contains "$SUDO_CHECK_PAM" 'stat -L -f'
+assert_contains "$SUDO_CHECK_PAM" '022'
 assert_contains "$YUBIKEY_ROLE" 'when: yubikey_enabled | default(false) | bool'
 assert_contains "$TMUX_CONF" 'set -g status-interval 30'
 assert_contains "$TMUX_CONF" 'sesh connect'
