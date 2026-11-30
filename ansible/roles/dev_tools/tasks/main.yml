@@ -59,6 +59,12 @@
     mode: "0644"
     src: npmrc.j2
 
+- name: Create bun config (7-day supply-chain cooldown)
+  ansible.builtin.template:
+    dest: "{{ home_dir }}/.bunfig.toml"
+    mode: "0644"
+    src: bunfig.toml.j2
+
 - name: Check whether mise is installed
   ansible.builtin.command:
     cmd: which mise

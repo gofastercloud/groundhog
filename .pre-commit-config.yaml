@@ -54,7 +54,7 @@ repos:
         name: Reject hardcoded /Users/<name> paths
         entry: >-
           bash -c '! git grep -InE --untracked "/Users/[A-Za-z0-9._-]+"
-          -- . ":(exclude)docs" ":(exclude)tests/test_setup.sh"
+          -- . ":(exclude)tests/test_setup.sh"
           ":(exclude)tests/test_groundhog.py" ":(exclude)*lazy-lock.json"'
         language: system
         pass_filenames: false

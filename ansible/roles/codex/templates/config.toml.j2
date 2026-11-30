@@ -20,7 +20,7 @@ ignore_default_excludes = false
 {% if codex_trusted_projects | default([]) | length > 0 %}
 
 {% for project_path in codex_trusted_projects %}
-[projects."{{ project_path }}"]
+[projects.{{ project_path | tojson }}]
 trust_level = "trusted"
 {% endfor %}
 {% endif %}

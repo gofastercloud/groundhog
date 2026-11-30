@@ -68,11 +68,17 @@ map("x", "<leader>p", '"_dP', { desc = "Paste without yanking" })
 -- ============================
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not vim.uv.fs_stat(lazypath) then
+  local lazycommit = "306a05526ada86a7b30af95c5cc81ffba93fef97"
   vim.fn.system({
-    "git", "clone", "--filter=blob:none",
+    "git", "clone", "--filter=blob:none", "--no-checkout",
     "https://github.com/folke/lazy.nvim.git",
     lazypath,
   })
+  if vim.v.shell_error == 0 then
+    vim.fn.system({
+      "git", "-C", lazypath, "checkout", "--quiet", "--detach", lazycommit,
+    })
+  end
 end
 vim.opt.rtp:prepend(lazypath)
 

@@ -44,7 +44,12 @@
 
 - name: Install non-MAS packages from active Brewfiles
   ansible.builtin.command:
-    cmd: "brew bundle install --no-upgrade --file={{ item }}"
+    argv:
+      - brew
+      - bundle
+      - install
+      - --no-upgrade
+      - "--file={{ item }}"
   environment:
     HOMEBREW_BUNDLE_MAS_SKIP: "{{ homebrew_mas_apps | map('last') | join(' ') }}"
   loop: "{{ homebrew_active_brewfiles }}"
@@ -65,7 +70,10 @@
 
 - name: Install missing Mac App Store applications
   ansible.builtin.command:
-    cmd: "mas install {{ item.item.1 }}"
+    argv:
+      - mas
+      - install
+      - "{{ item.item.1 }}"
   loop: "{{ homebrew_mas_receipts.results | default([]) }}"
   loop_control:
     label: "{{ item.item.0 }}"
@@ -94,7 +102,12 @@
 
 - name: Verify non-MAS packages across active Brewfiles
   ansible.builtin.command:
-    cmd: "brew bundle check --no-upgrade --file={{ item }}"
+    argv:
+      - brew
+      - bundle
+      - check
+      - --no-upgrade
+      - "--file={{ item }}"
   environment:
     HOMEBREW_BUNDLE_MAS_SKIP: "{{ homebrew_mas_apps | map('last') | join(' ') }}"
   loop: "{{ homebrew_active_brewfiles }}"

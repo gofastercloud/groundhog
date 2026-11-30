@@ -61,7 +61,7 @@ if [[ -n "$CUSTOM_REPO" ]]; then
     exit 1
   else
     echo "==> Cloning private overlay into ${DOTFILES_DIR}/custom..."
-    git clone "$CUSTOM_REPO" "${DOTFILES_DIR}/custom"
+    git clone -- "$CUSTOM_REPO" "${DOTFILES_DIR}/custom"
   fi
 fi
 
