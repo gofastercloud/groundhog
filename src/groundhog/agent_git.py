@@ -20,12 +20,14 @@ import contextlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,6 +46,136 @@ _GITHUB_REMOTE_PATTERNS = (
     re.compile(r"^ssh://git@github\.com/([^/]+/[^/]+?)(?:\.git)?/?$"),
 )
 
+# Safe read-only Git global flags permitted before the subcommand.
+# `-C <dir>` is handled separately because it takes a path argument and updates
+# the effective working directory used for branch detection.
+_ALLOWED_GIT_GLOBAL_FLAGS: frozenset[str] = frozenset(
+    {
+        "-P",
+        "--no-pager",
+        "-p",
+        "--paginate",
+        "--no-replace-objects",
+        "--no-optional-locks",
+        "--no-lazy-fetch",
+        "--no-advice",
+        "--literal-pathspecs",
+        "--glob-pathspecs",
+        "--noglob-pathspecs",
+        "--icase-pathspecs",
+        "-v",
+        "--version",
+        "-h",
+        "--help",
+        "--html-path",
+        "--man-path",
+        "--info-path",
+    }
+)
+
+# Dangerous Git global options that can override signing, hooks, SSH, or repo paths.
+_BLOCKED_GIT_GLOBAL_PREFIXES: tuple[str, ...] = (
+    "--config-env",
+    "--exec-path",
+    "--git-dir",
+    "--work-tree",
+)
+
+# Explicit allowlist of safe `git push` options permitted before `--`.
+# Any unrecognised or abbreviated flag (e.g. `--al`, `--mir`, `--del`, `--no-veri`,
+# `--rep=origin`, `--prune`, `--follow-tags`) is rejected so Git's `parse_options`
+# prefix matching cannot bypass push guardrails.
+_ALLOWED_PUSH_LONG_FLAGS: frozenset[str] = frozenset(
+    {
+        "--set-upstream",
+        "--verbose",
+        "--quiet",
+        "--dry-run",
+        "--porcelain",
+        "--progress",
+        "--no-progress",
+        "--atomic",
+        "--no-atomic",
+        "--thin",
+        "--no-thin",
+        "--verify",
+        "--ipv4",
+        "--ipv6",
+        "--signed",
+        "--no-signed",
+    }
+)
+_ALLOWED_PUSH_LONG_PREFIXES: tuple[str, ...] = (
+    "--push-option=",
+    "--signed=",
+    "--recurse-submodules=",
+)
+_ALLOWED_PUSH_SHORT_FLAGS: frozenset[str] = frozenset({"u", "v", "q", "n", "4", "6", "o"})
+
+# Value-taking `gh` CLI flags by command context so flag values are never mistaken
+# for subcommands or extra `-R`/`--repo` arguments.
+_GH_PRE_CMD_VALUE_SHORT: frozenset[str] = frozenset({"R", "H"})
+_GH_PRE_CMD_VALUE_LONG: frozenset[str] = frozenset({"--repo", "--hostname"})
+
+_GH_API_VALUE_SHORT: frozenset[str] = frozenset({"R", "X", "f", "F", "H", "q", "t", "p"})
+_GH_API_VALUE_LONG: frozenset[str] = frozenset(
+    {
+        "--repo",
+        "--method",
+        "--raw-field",
+        "--field",
+        "--header",
+        "--hostname",
+        "--input",
+        "--jq",
+        "--template",
+        "--preview",
+        "--cache",
+    }
+)
+
+# Short flags that are unambiguously value-taking across non-`api` `gh` commands.
+# Deliberately excludes flags that are boolean on common subcommands such as
+# `-a` (`pr review --approve`, `workflow list --all`), `-p` (`release create --prerelease`),
+# `-f` (`pr create --fill`), `-d`/`-m`/`-r`/`-s` (`pr merge`).
+_GH_DEFAULT_VALUE_SHORT: frozenset[str] = frozenset(
+    {"R", "H", "A", "b", "F", "t", "q", "B", "l", "L", "S"}
+)
+_GH_DEFAULT_VALUE_LONG: frozenset[str] = frozenset(
+    {
+        "--repo",
+        "--hostname",
+        "--author-email",
+        "--body",
+        "--body-file",
+        "--match-head-commit",
+        "--subject",
+        "--title",
+        "--jq",
+        "--json",
+        "--template",
+        "--base",
+        "--head",
+        "--label",
+        "--assignee",
+        "--reviewer",
+        "--milestone",
+        "--project",
+        "--limit",
+        "--state",
+        "--search",
+        "--app",
+    }
+)
+
+_REST_MERGE_SEGMENT_RE = re.compile(r"(?:^|/)(?:merges?|merge-upstream)(?:$|/)", re.IGNORECASE)
+_GRAPHQL_MERGE_MUTATION_RE = re.compile(
+    r"\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch)\b",
+    re.IGNORECASE,
+)
+_GH_API_REPO_RE = re.compile(r"^repos/([^/]+/[^/]+)(?:/|$)", re.IGNORECASE)
+_GH_PR_URL_REPO_RE = re.compile(r"^https?://github\.com/([^/]+/[^/]+)/pull/", re.IGNORECASE)
+
 
 @dataclass(frozen=True)
 class AgentGitConfig:
@@ -60,10 +192,11 @@ class AgentGitConfig:
     repo_policies: dict[str, str] = field(default_factory=dict)
 
     @classmethod
-    def load(cls, paths: GroundhogPaths) -> AgentGitConfig:
-        env_path = os.environ.get("GROUNDHOG_AGENT_GIT_CONFIG")
+    def load(cls, paths: GroundhogPaths, config_path: Path | None = None) -> AgentGitConfig:
         cfg_path = (
-            Path(env_path).expanduser() if env_path else (paths.home_dir / DEFAULT_CONFIG_REL)
+            config_path.expanduser()
+            if config_path is not None
+            else (paths.home_dir / DEFAULT_CONFIG_REL)
         )
         if not cfg_path.is_file():
             raise FileNotFoundError(
@@ -116,6 +249,14 @@ def parse_github_path(path_value: str) -> str | None:
     return None
 
 
+def _resolve_openssl() -> str:
+    """Prefer macOS system `/usr/bin/openssl` before falling back to `PATH`."""
+    system_openssl = Path("/usr/bin/openssl")
+    if system_openssl.is_file() and os.access(system_openssl, os.X_OK):
+        return str(system_openssl)
+    return shutil.which("openssl") or "/usr/bin/openssl"
+
+
 def create_app_jwt(app_id: str, pem_bytes: bytes, *, now: int | None = None) -> str:
     """Create an RS256 GitHub App JWT using stdlib + system `openssl`."""
     ts = int(time.time()) if now is None else now
@@ -128,7 +269,7 @@ def create_app_jwt(app_id: str, pem_bytes: bytes, *, now: int | None = None) -> 
     )
     signing_input = f"{header}.{payload}".encode("ascii")
 
-    openssl = shutil.which("openssl") or "/usr/bin/openssl"
+    openssl = _resolve_openssl()
     with tempfile.TemporaryDirectory(prefix="groundhog-jwt-") as tmp_dir:
         key_path = Path(tmp_dir) / "app.pem"
         fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -150,26 +291,24 @@ def create_app_jwt(app_id: str, pem_bytes: bytes, *, now: int | None = None) -> 
 
 
 def store_app_key(pem_path: Path, service: str = DEFAULT_KEYCHAIN_SERVICE) -> None:
-    """Import a GitHub App PEM private key into macOS Keychain."""
+    """Import a GitHub App PEM private key into macOS Keychain via `security -i` stdin."""
     if not pem_path.is_file():
         raise FileNotFoundError(f"PEM file not found: {pem_path}")
+    if any(ch in service for ch in ("\n", "\r")):
+        raise ValueError(f"Invalid Keychain service name: {service!r}")
     pem_text = pem_path.read_text(encoding="utf-8").strip()
     if "PRIVATE KEY-----" not in pem_text:
         raise ValueError(f"{pem_path} does not look like a PEM private key")
-    # Store base64-encoded PEM so multiline newlines survive macOS `security` CLI cleanly.
+    # Store base64-encoded PEM so multiline newlines survive macOS `security` CLI cleanly,
+    # and pass the command via `security -i` stdin so the secret never appears in process argv.
     encoded = base64.b64encode(pem_text.encode("utf-8")).decode("ascii")
+    stdin_cmd = (
+        f"add-generic-password -U -s {shlex.quote(service)} "
+        f"-a {shlex.quote(KEYCHAIN_ACCOUNT)} -w {shlex.quote(encoded)}\n"
+    )
     proc = subprocess.run(
-        [
-            "/usr/bin/security",
-            "add-generic-password",
-            "-U",
-            "-s",
-            service,
-            "-a",
-            KEYCHAIN_ACCOUNT,
-            "-w",
-            encoded,
-        ],
+        ["/usr/bin/security", "-i"],
+        input=stdin_cmd,
         capture_output=True,
         text=True,
         check=False,
@@ -268,29 +407,134 @@ def detect_current_branch(cwd: Path) -> str:
     return _git_output(["rev-parse", "--abbrev-ref", "HEAD"], cwd)
 
 
+@dataclass(frozen=True)
+class ParsedGitCommand:
+    """Result of parsing leading Git global options before the subcommand."""
+
+    subcommand: str | None
+    subcommand_args: list[str]
+    effective_cwd: Path
+
+
+def parse_git_global_args(
+    git_args: list[str],
+    *,
+    cwd: Path | None = None,
+) -> tuple[ParsedGitCommand | None, str | None]:
+    """Parse leading Git global options, rejecting unsafe overrides.
+
+    Allows legitimate `-C <dir>` (updating `effective_cwd` in order) and safe
+    read-only flags such as `--no-pager`. Rejects config, exec-path, git-dir,
+    work-tree, and other unrecognised global options that could weaken signing,
+    hooks, or push guardrails.
+    """
+    effective_cwd = (cwd or Path.cwd()).resolve()
+    i = 0
+    while i < len(git_args):
+        tok = git_args[i]
+        if not tok.startswith("-") or tok == "-":
+            return (
+                ParsedGitCommand(
+                    subcommand=tok,
+                    subcommand_args=git_args[i + 1 :],
+                    effective_cwd=effective_cwd,
+                ),
+                None,
+            )
+
+        if tok == "-c" or tok.startswith("-c"):
+            return (
+                None,
+                "Blocked: agent-git refuses global '-c' config overrides "
+                "(could weaken signing, hooks, or credential isolation).",
+            )
+        for prefix in _BLOCKED_GIT_GLOBAL_PREFIXES:
+            if tok == prefix or tok.startswith(f"{prefix}="):
+                return (
+                    None,
+                    f"Blocked: agent-git refuses global option '{prefix}' "
+                    "(could weaken signing, hooks, or repository isolation).",
+                )
+
+        if tok == "-C":
+            if i + 1 >= len(git_args):
+                return (None, "Blocked: Git global option '-C' requires a directory argument.")
+            effective_cwd = (effective_cwd / git_args[i + 1]).resolve()
+            i += 2
+            continue
+        if tok.startswith("-C") and len(tok) > 2:
+            effective_cwd = (effective_cwd / tok[2:]).resolve()
+            i += 1
+            continue
+
+        if tok in _ALLOWED_GIT_GLOBAL_FLAGS:
+            i += 1
+            continue
+
+        return (
+            None,
+            f"Blocked: agent-git does not permit global Git option '{tok}' before the subcommand.",
+        )
+
+    return (
+        ParsedGitCommand(subcommand=None, subcommand_args=[], effective_cwd=effective_cwd),
+        None,
+    )
+
+
 def validate_push_args(
     git_args: list[str],
     *,
     current_branch: str,
     allowed_prefix: str = "agent/",
 ) -> str | None:
-    """Return an error message if a `git push` violates agent branch guardrails."""
-    if not git_args or git_args[0] != "push":
+    """Return an error message if a `git` command violates global or push guardrails."""
+    if not git_args:
         return None
 
-    push_tokens = git_args[1:]
+    parsed, global_err = parse_git_global_args(git_args)
+    if global_err:
+        return global_err
+    if parsed is None or parsed.subcommand != "push":
+        return None
+
+    push_tokens = parsed.subcommand_args
     positional: list[str] = []
     skip_next = False
+    end_of_options = False
     for tok in push_tokens:
         if skip_next:
             skip_next = False
             continue
-        if tok in {"-o", "--push-option", "--receive-pack", "--exec", "--repo"}:
+        if end_of_options:
+            positional.append(tok)
+            continue
+        if tok == "--":
+            end_of_options = True
+            continue
+        if tok == "--push-option":
             skip_next = True
             continue
-        if tok.startswith("-"):
+        if tok in _ALLOWED_PUSH_LONG_FLAGS or any(
+            tok.startswith(p) for p in _ALLOWED_PUSH_LONG_PREFIXES
+        ):
             continue
+        if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
+            # Only allow safe bundled short options (`{u,v,q,n,4,6,o}`) while respecting `-o<val>`.
+            for idx, ch in enumerate(tok[1:]):
+                if ch == "o":
+                    if idx == len(tok) - 2:
+                        skip_next = True
+                    break
+                if ch not in _ALLOWED_PUSH_SHORT_FLAGS:
+                    return f"Blocked: agent-git refuses '-{ch}' in '{tok}' on git push."
+            continue
+        if tok.startswith("-"):
+            return f"Blocked: agent-git refuses '{tok}' on git push."
         positional.append(tok)
+
+    if skip_next:
+        return "Blocked: git push option requires a value."
 
     # First positional is remote (if present); remaining are refspecs.
     refspecs = positional[1:] if len(positional) >= 2 else []
@@ -299,11 +543,23 @@ def validate_push_args(
         target_branches.append(current_branch)
     else:
         for spec in refspecs:
-            dest = spec.split(":", 1)[1] if ":" in spec else spec
-            dest = dest.lstrip("+")
+            if spec.startswith("+"):
+                return (
+                    f"Blocked: agent-git refuses force refspec '{spec}' on git push. "
+                    "Use a fast-forward push to an agent branch instead."
+                )
+            if ":" in spec:
+                src, dest = spec.split(":", 1)
+                if not src:
+                    return f"Blocked: agent-git refuses deletion refspec '{spec}' on git push."
+                if not dest:
+                    return f"Blocked: invalid empty destination in refspec '{spec}'."
+            else:
+                dest = spec
+
             if dest.startswith("refs/heads/"):
                 dest = dest[len("refs/heads/") :]
-            if dest == "HEAD" or not dest:
+            if dest in {"HEAD", "@"}:
                 target_branches.append(current_branch)
             else:
                 target_branches.append(dest)
@@ -322,6 +578,144 @@ def validate_push_args(
     return None
 
 
+@dataclass(frozen=True)
+class ParsedGhCommand:
+    """Parsed `gh` CLI tokens with repo flags, HTTP method, and API fields extracted."""
+
+    positional: list[str]
+    repos: list[str]
+    method: str | None
+    fields: list[tuple[str, str]]
+    input_file: str | None
+
+
+def _normalise_repo_slug(raw: str) -> str:
+    """Normalise `[HOST/]OWNER/REPO` or GitHub URL inputs to `owner/repo`."""
+    cleaned = raw.strip()
+    parsed = parse_github_repo(cleaned)
+    if parsed:
+        return parsed
+    if cleaned.lower().startswith("github.com/"):
+        cleaned = cleaned[len("github.com/") :]
+    cleaned = cleaned.strip("/")
+    if cleaned.endswith(".git"):
+        cleaned = cleaned[:-4]
+    return cleaned
+
+
+def _parse_gh_args(gh_args: list[str]) -> tuple[ParsedGhCommand | None, str | None]:
+    """Parse `gh` CLI arguments, handling value-taking flags and attached short flags."""
+    positional: list[str] = []
+    repos: list[str] = []
+    method: str | None = None
+    fields: list[tuple[str, str]] = []
+    input_file: str | None = None
+
+    def _record(flag: str, value: str) -> None:
+        nonlocal method, input_file
+        if flag in {"-R", "--repo"}:
+            repos.append(_normalise_repo_slug(value))
+        elif flag in {"-X", "--method"}:
+            method = value.strip().upper()
+        elif flag in {"-f", "--raw-field", "-F", "--field"}:
+            fields.append((flag, value))
+        elif flag == "--input":
+            input_file = value
+
+    end_of_options = False
+    i = 0
+    while i < len(gh_args):
+        tok = gh_args[i]
+        if end_of_options:
+            positional.append(tok)
+            i += 1
+            continue
+        if tok == "--":
+            end_of_options = True
+            i += 1
+            continue
+        if not tok.startswith("-") or tok == "-":
+            positional.append(tok)
+            i += 1
+            continue
+
+        if not positional:
+            value_short = _GH_PRE_CMD_VALUE_SHORT
+            value_long = _GH_PRE_CMD_VALUE_LONG
+        elif positional[0] == "api":
+            value_short = _GH_API_VALUE_SHORT
+            value_long = _GH_API_VALUE_LONG
+        else:
+            value_short = _GH_DEFAULT_VALUE_SHORT
+            value_long = _GH_DEFAULT_VALUE_LONG
+
+        if tok.startswith("--"):
+            if "=" in tok:
+                flag_name, flag_val = tok.split("=", 1)
+                _record(flag_name, flag_val)
+                i += 1
+                continue
+            if tok in value_long:
+                if i + 1 >= len(gh_args):
+                    return (None, f"Blocked: gh option '{tok}' requires a value.")
+                _record(tok, gh_args[i + 1])
+                i += 2
+                continue
+            i += 1
+            continue
+
+        consumed_next = False
+        for idx, ch in enumerate(tok[1:]):
+            if ch in value_short:
+                remainder = tok[idx + 2 :]
+                if remainder:
+                    val = remainder[1:] if remainder.startswith("=") else remainder
+                    _record(f"-{ch}", val)
+                else:
+                    if i + 1 >= len(gh_args):
+                        return (None, f"Blocked: gh option '-{ch}' requires a value.")
+                    _record(f"-{ch}", gh_args[i + 1])
+                    consumed_next = True
+                break
+        i += 2 if consumed_next else 1
+
+    if len(repos) > 1:
+        return (
+            None,
+            f"Blocked: agent-gh refuses duplicate -R/--repo flags ({', '.join(repos)}).",
+        )
+
+    return (
+        ParsedGhCommand(
+            positional=positional,
+            repos=repos,
+            method=method,
+            fields=fields,
+            input_file=input_file,
+        ),
+        None,
+    )
+
+
+def _human_review_block_message(repo_slug: str) -> str:
+    return (
+        f"Blocked: '{repo_slug}' requires human approval before merging "
+        "(repo_policies = 'human-review'). Leave the PR open with label "
+        "'needs-human-review' for a human maintainer to approve and merge."
+    )
+
+
+def _normalise_api_endpoint(endpoint: str) -> str:
+    """Strip scheme/host, query string, fragment, and leading slashes from a `gh api` path."""
+    cleaned = endpoint.strip()
+    if cleaned.startswith(("http://", "https://")):
+        cleaned = urllib.parse.urlsplit(cleaned).path
+    else:
+        cleaned = cleaned.split("?", 1)[0].split("#", 1)[0]
+    cleaned = urllib.parse.unquote(cleaned)
+    return cleaned.strip("/")
+
+
 def validate_gh_args(
     gh_args: list[str],
     *,
@@ -329,15 +723,80 @@ def validate_gh_args(
     repo_policies: dict[str, str],
 ) -> str | None:
     """Return an error message if a `gh` command violates local repo merge policy."""
-    non_flags = [tok for tok in gh_args if not tok.startswith("-")]
-    if len(non_flags) >= 2 and non_flags[0] == "pr" and non_flags[1] == "merge":
-        policy = repo_policies.get(repo_slug.lower(), "autonomous")
-        if policy == "human-review":
+    parsed, parse_err = _parse_gh_args(gh_args)
+    if parse_err:
+        return parse_err
+    assert parsed is not None
+
+    normalised_policies = {k.lower(): v for k, v in repo_policies.items()}
+    candidate_repos: list[str] = [_normalise_repo_slug(repo_slug)]
+    if parsed.repos and parsed.repos[0] not in candidate_repos:
+        candidate_repos.append(parsed.repos[0])
+
+    pos = parsed.positional
+    if len(pos) >= 2 and pos[0] == "pr" and pos[1] == "merge":
+        for arg in pos[2:]:
+            m = _GH_PR_URL_REPO_RE.match(arg)
+            if m:
+                url_repo = _normalise_repo_slug(m.group(1))
+                if url_repo not in candidate_repos:
+                    candidate_repos.append(url_repo)
+        for slug in candidate_repos:
+            if normalised_policies.get(slug.lower(), "autonomous") == "human-review":
+                return _human_review_block_message(slug)
+        return None
+
+    if pos and pos[0] == "api":
+        endpoint = _normalise_api_endpoint(pos[1]) if len(pos) >= 2 else ""
+        repo_match = _GH_API_REPO_RE.match(endpoint)
+        if repo_match:
+            ep_repo = repo_match.group(1)
+            if "{" not in ep_repo and "}" not in ep_repo and ep_repo not in candidate_repos:
+                candidate_repos.append(ep_repo)
+
+        gated_repo = next(
+            (
+                slug
+                for slug in candidate_repos
+                if normalised_policies.get(slug.lower(), "autonomous") == "human-review"
+            ),
+            None,
+        )
+        if gated_repo is None:
+            return None
+
+        if parsed.method == "PUT":
             return (
-                f"Blocked: '{repo_slug}' requires human approval before merging "
-                "(repo_policies = 'human-review'). Leave the PR open with label "
-                "'needs-human-review' for Dave to approve and merge."
+                f"Blocked: HTTP PUT via `gh api` is disallowed on human-review repo "
+                f"'{gated_repo}'. Leave the PR open with label 'needs-human-review' "
+                "for a human maintainer to approve and merge."
             )
+
+        resource_path = endpoint[repo_match.end() :] if repo_match else endpoint
+        if _REST_MERGE_SEGMENT_RE.search(resource_path):
+            return _human_review_block_message(gated_repo)
+
+        is_graphql = endpoint.lower() == "graphql" or endpoint.lower().endswith("/graphql")
+        if is_graphql:
+            if parsed.input_file is not None:
+                return (
+                    f"Blocked: `gh api graphql --input` is disallowed on human-review repo "
+                    f"'{gated_repo}' because the query payload cannot be verified."
+                )
+            for flag, field_expr in parsed.fields:
+                key, _, val = field_expr.partition("=")
+                if (
+                    flag in {"-F", "--field"}
+                    and key.strip().lower() == "query"
+                    and val.lstrip().startswith("@")
+                ):
+                    return (
+                        f"Blocked: `gh api graphql` query from file/stdin is disallowed on "
+                        f"human-review repo '{gated_repo}' because the payload cannot be verified."
+                    )
+                if _GRAPHQL_MERGE_MUTATION_RE.search(field_expr):
+                    return _human_review_block_message(gated_repo)
+
     return None
 
 
@@ -349,7 +808,7 @@ def build_agent_git_command(
     agent_name: str | None = None,
 ) -> tuple[list[str], dict[str, str]]:
     """Build the `git` argv and environment for an agent-signed, broker-authenticated run."""
-    groundhog_bin = str(paths.launcher_script)
+    groundhog_bin = shlex.quote(str(paths.launcher_script))
     cred_helper = f"!{groundhog_bin} agent-git credential"
     cmd = [
         "git",
@@ -361,6 +820,8 @@ def build_agent_git_command(
         "commit.gpgsign=true",
         "-c",
         "url.https://github.com/.insteadOf=git@github.com:",
+        "-c",
+        "url.https://github.com/.insteadOf=ssh://git@github.com/",
         "-c",
         "credential.useHttpPath=true",
         "-c",
@@ -380,11 +841,11 @@ def build_agent_git_command(
 
 
 def _extract_repo_flag(args: list[str]) -> str | None:
-    for i, tok in enumerate(args):
-        if tok in {"-R", "--repo"} and i + 1 < len(args):
-            return args[i + 1]
-        if tok.startswith("--repo="):
-            return tok.split("=", 1)[1]
+    parsed, err = _parse_gh_args(args)
+    if err:
+        raise ValueError(err)
+    if parsed and parsed.repos:
+        return parsed.repos[0]
     return None
 
 
@@ -502,8 +963,12 @@ def cmd_agent_git(
                 print("Usage: groundhog agent-git git <git-args...>", file=err)
                 return 2
             cwd = Path.cwd()
-            if rest[0] == "push":
-                branch = detect_current_branch(cwd)
+            parsed, global_err = parse_git_global_args(rest, cwd=cwd)
+            if global_err:
+                print(global_err, file=err)
+                return 1
+            if parsed is not None and parsed.subcommand == "push":
+                branch = detect_current_branch(parsed.effective_cwd)
                 blocked = validate_push_args(
                     rest,
                     current_branch=branch,
