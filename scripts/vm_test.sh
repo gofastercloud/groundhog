@@ -58,12 +58,17 @@ if ! command -v tart >/dev/null 2>&1; then
   exit 1
 fi
 
+LOG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/groundhog-vm-test.XXXXXX")"
+chmod 700 "$LOG_DIR"
+VM_LOG="${LOG_DIR}/${VM_NAME}.log"
+
 cleanup() {
   local rc=$?
   if [[ "$KEEP_VM" == "true" ]]; then
     echo
     echo "==> Keeping VM '$VM_NAME' (--keep). Inspect with: tart exec $VM_NAME zsh"
     echo "    Delete later with: tart stop $VM_NAME && tart delete $VM_NAME"
+    echo "    VM log: $VM_LOG"
     return "$rc"
   fi
   echo
@@ -73,6 +78,11 @@ cleanup() {
     wait "$VM_PID" 2>/dev/null || true
   fi
   tart delete "$VM_NAME" >/dev/null 2>&1 || true
+  if [[ "$rc" -ne 0 && -f "$VM_LOG" ]]; then
+    echo "==> VM test failed (rc=$rc); log preserved at: $VM_LOG" >&2
+  else
+    rm -rf "$LOG_DIR"
+  fi
   return "$rc"
 }
 trap cleanup EXIT INT TERM
@@ -82,7 +92,7 @@ tart clone "$BASE_IMAGE" "$VM_NAME"
 tart set "$VM_NAME" --cpu "$VM_CPUS" --memory "$VM_MEM"
 
 echo "==> Booting VM headless (mounting repo read-only)..."
-tart run --no-graphics --dir="repo:${REPO_DIR}:ro" "$VM_NAME" >/tmp/"${VM_NAME}".log 2>&1 &
+tart run --no-graphics --dir="repo:${REPO_DIR}:ro" "$VM_NAME" >"$VM_LOG" 2>&1 &
 VM_PID=$!
 
 echo "==> Waiting for Tart guest agent..."
@@ -94,14 +104,14 @@ for _ in $(seq 1 90); do
   fi
   if ! kill -0 "$VM_PID" 2>/dev/null; then
     echo "Error: Tart VM exited early. Log:" >&2
-    cat /tmp/"${VM_NAME}".log >&2
+    cat "$VM_LOG" >&2
     exit 1
   fi
   sleep 2
 done
 
 if [[ "$ready" != "true" ]]; then
-  echo "Error: Timed out waiting for Tart guest agent." >&2
+  echo "Error: Timed out waiting for Tart guest agent. Log: $VM_LOG" >&2
   exit 1
 fi
 

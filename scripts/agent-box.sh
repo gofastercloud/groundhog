@@ -17,6 +17,10 @@ DOCKERFILE_DIR="${SCRIPT_DIR}/agent-box"
 NET_MODE="none"
 IMAGE="$DEFAULT_IMAGE"
 MOUNT_DIR="$PWD"
+MEMORY="4g"
+CPUS="4"
+RW_GIT=0
+ALLOW_SENSITIVE_DIR=0
 FORCE_BUILD=0
 NO_BUILD=0
 CMD=()
@@ -26,12 +30,16 @@ usage() {
 Usage: agent-box [OPTIONS] [-- COMMAND...]
 
 Options:
-  --net            Enable outbound bridge network (default: offline / none)
-  --image <name>   Container image (default: groundhog-agent-box:latest)
-  --dir <path>     Host directory to mount at /workspace (default: $PWD)
-  --build          Rebuild the groundhog-agent-box image before running
-  --no-build       Fail instead of auto-building if the image is missing
-  -h, --help       Show this help
+  --net                  Enable outbound bridge network (default: offline / none)
+  --image <name>         Container image (default: groundhog-agent-box:latest)
+  --dir <path>           Host directory to mount at /workspace (default: $PWD)
+  --memory <limit>       Container memory limit (default: 4g)
+  --cpus <count>         Container CPU limit (default: 4)
+  --rw-git               Mount .git read-write instead of read-only
+  --allow-sensitive-dir  Allow mounting sensitive host directories ($HOME, /, ~/.ssh, etc.)
+  --build                Rebuild the groundhog-agent-box image before running
+  --no-build             Fail instead of auto-building if the image is missing
+  -h, --help             Show this help
 
 Examples:
   agent-box                                  # Offline interactive bash on $PWD
@@ -54,6 +62,22 @@ while [[ $# -gt 0 ]]; do
     --dir)
       MOUNT_DIR="${2:?--dir requires a value}"
       shift 2
+      ;;
+    --memory)
+      MEMORY="${2:?--memory requires a value}"
+      shift 2
+      ;;
+    --cpus)
+      CPUS="${2:?--cpus requires a value}"
+      shift 2
+      ;;
+    --rw-git)
+      RW_GIT=1
+      shift
+      ;;
+    --allow-sensitive-dir)
+      ALLOW_SENSITIVE_DIR=1
+      shift
       ;;
     --build)
       FORCE_BUILD=1
@@ -79,7 +103,91 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-MOUNT_DIR="$(cd "$MOUNT_DIR" && pwd)"
+resolve_dir() {
+  local target="$1"
+  if [[ -d "$target" ]]; then
+    (cd -P "$target" && pwd -P)
+  else
+    printf '%s\n' "$target"
+  fi
+}
+
+normalize_path_for_compare() {
+  local path="$1"
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    printf '%s\n' "$path" | tr '[:upper:]' '[:lower:]'
+  else
+    printf '%s\n' "$path"
+  fi
+}
+
+if [[ ! -d "$MOUNT_DIR" ]]; then
+  echo "agent-box: directory not found: ${MOUNT_DIR}" >&2
+  exit 1
+fi
+MOUNT_DIR="$(cd -P "$MOUNT_DIR" && pwd -P)"
+
+check_sensitive_dir() {
+  if [[ "$ALLOW_SENSITIVE_DIR" -eq 1 ]]; then
+    return 0
+  fi
+
+  local mount_cmp
+  mount_cmp="$(normalize_path_for_compare "$MOUNT_DIR")"
+
+  local resolved_home=""
+  if [[ -n "${HOME:-}" ]]; then
+    resolved_home="$(resolve_dir "$HOME")"
+  fi
+
+  local exact_dirs=(
+    "/"
+    "/Users"
+    "$(resolve_dir "/Users")"
+  )
+
+  if [[ -n "$resolved_home" ]]; then
+    exact_dirs+=(
+      "$resolved_home"
+      "${resolved_home}/.config"
+      "$(resolve_dir "${resolved_home}/.config")"
+    )
+  fi
+
+  local sensitive sensitive_cmp
+  for sensitive in "${exact_dirs[@]}"; do
+    sensitive_cmp="$(normalize_path_for_compare "$sensitive")"
+    if [[ -n "$sensitive_cmp" && "$mount_cmp" == "$sensitive_cmp" ]]; then
+      echo "agent-box: refusing to mount sensitive host directory '${MOUNT_DIR}' (pass --allow-sensitive-dir to override)." >&2
+      exit 1
+    fi
+  done
+
+  if [[ -n "$resolved_home" ]]; then
+    local subtree_dirs=()
+    local sub
+    for sub in ".ssh" ".aws" ".gnupg" ".config/groundhog" ".config/gh"; do
+      subtree_dirs+=(
+        "${resolved_home}/${sub}"
+        "$(resolve_dir "${resolved_home}/${sub}")"
+      )
+    done
+    for sensitive in "${subtree_dirs[@]}"; do
+      sensitive_cmp="$(normalize_path_for_compare "$sensitive")"
+      if [[ -n "$sensitive_cmp" && ( "$mount_cmp" == "$sensitive_cmp" || "$mount_cmp" == "${sensitive_cmp}/"* ) ]]; then
+        echo "agent-box: refusing to mount sensitive host directory '${MOUNT_DIR}' (pass --allow-sensitive-dir to override)." >&2
+        exit 1
+      fi
+    done
+  fi
+}
+
+check_sensitive_dir
+
+if [[ "$RW_GIT" -eq 0 && -L "${MOUNT_DIR}/.git" ]]; then
+  echo "agent-box: refusing to bind-mount symlinked .git path '${MOUNT_DIR}/.git' (pass --rw-git to skip .git overlay)." >&2
+  exit 1
+fi
 
 ensure_docker() {
   if ! command -v docker >/dev/null 2>&1; then
@@ -137,6 +245,7 @@ ensure_image
 
 DOCKER_ARGS=(
   run --rm --init
+  --user 1000:1000
   --network "$NET_MODE"
   --cap-drop=ALL
   --security-opt=no-new-privileges:true
@@ -144,11 +253,17 @@ DOCKER_ARGS=(
   --tmpfs "/tmp:rw,nosuid,nodev,size=1g"
   --tmpfs "/home/agent:rw,nosuid,nodev,size=512m"
   --pids-limit 256
+  --memory "$MEMORY"
+  --cpus "$CPUS"
   -e HOME=/home/agent
   -e UV_CACHE_DIR=/tmp/uv-cache
   -v "${MOUNT_DIR}:/workspace"
   -w /workspace
 )
+
+if [[ "$RW_GIT" -eq 0 && ! -L "${MOUNT_DIR}/.git" && -d "${MOUNT_DIR}/.git" ]]; then
+  DOCKER_ARGS+=(-v "${MOUNT_DIR}/.git:/workspace/.git:ro")
+fi
 
 if [[ ${#CMD[@]} -eq 0 ]]; then
   if [[ -t 0 && -t 1 ]]; then
