@@ -109,6 +109,7 @@ def parse_manifest_lines(
     home_dir: Path,
 ) -> list[tuple[Path, Path]]:
     """Parse `src:target` lines from custom/links.conf or custom/copies.conf."""
+    custom_resolved = custom_dir.resolve()
     entries: list[tuple[Path, Path]] = []
     for lineno, raw_line in enumerate(text.splitlines(), start=1):
         line = raw_line.strip()
@@ -121,7 +122,16 @@ def parse_manifest_lines(
         target_raw = target_raw.strip()
         if not src_rel or not target_raw:
             raise ValueError(f"Line {lineno}: empty source or target in {line!r}")
-        entries.append((custom_dir / src_rel, expand_home(target_raw, home_dir)))
+        src_rel_path = Path(src_rel)
+        if src_rel_path.is_absolute():
+            raise ValueError(f"Line {lineno}: absolute source path not allowed: {src_rel!r}")
+        if not src_rel_path.parts or ".." in src_rel_path.parts:
+            raise ValueError(f"Line {lineno}: source path traversal not allowed: {src_rel!r}")
+        src_path = custom_dir / src_rel_path
+        src_resolved = src_path.resolve()
+        if src_resolved == custom_resolved or not src_resolved.is_relative_to(custom_resolved):
+            raise ValueError(f"Line {lineno}: source path {src_rel!r} escapes {custom_dir}")
+        entries.append((src_path, expand_home(target_raw, home_dir)))
     return entries
 
 

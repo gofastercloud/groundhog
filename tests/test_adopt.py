@@ -8,7 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from groundhog.adopt import AdoptPlan, cmd_adopt, cmd_clean, scan_adopt
+from groundhog.adopt import (
+    MANAGED_BIN_NAMES,
+    AdoptPlan,
+    _apply_adopt_files,
+    _backup_conflicts,
+    cmd_adopt,
+    cmd_clean,
+    scan_adopt,
+)
 from groundhog.cli import main as cli_main
 from groundhog.config import GroundhogPaths
 
@@ -155,3 +163,150 @@ def test_cli_adopt_json_flag(tmp_path: Path, capsys: pytest.CaptureFixture[str])
     data = json.loads(capsys.readouterr().out)
     assert "conflicts" in data and "secret_warnings" in data
     assert isinstance(subprocess.CompletedProcess([], 0), subprocess.CompletedProcess)
+
+
+@pytest.mark.parametrize(
+    "bad_rel",
+    ["", "   ", ".", "./", "..", "../escape", "sub/../../escape", "/etc/passwd"],
+)
+def test_backup_conflicts_rejects_invalid_and_traversal_paths(tmp_path: Path, bad_rel: str) -> None:
+    paths = _make_fake_repo(tmp_path)
+    plan = AdoptPlan(conflicts=[bad_rel])
+    with pytest.raises(ValueError):
+        _backup_conflicts(paths, plan)
+
+
+def test_backup_conflicts_rejects_symlinked_parent_escaping_home(tmp_path: Path) -> None:
+    paths = _make_fake_repo(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("do-not-read\n", encoding="utf-8")
+    (paths.home_dir / "escape").symlink_to(outside)
+
+    plan = AdoptPlan(conflicts=["escape/secret.txt"])
+    with pytest.raises(ValueError, match="escapes"):
+        _backup_conflicts(paths, plan)
+
+
+@pytest.mark.parametrize(
+    "bad_rel",
+    ["", ".", "..", "../outside.txt", "a/../../outside.txt", "/tmp/evil.txt"],
+)
+def test_clean_restore_rejects_traversal_manifest_entries(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    bad_rel: str,
+) -> None:
+    paths = _make_fake_repo(tmp_path)
+    outside_victim = tmp_path / "outside.txt"
+    outside_victim.write_text("original\n", encoding="utf-8")
+
+    backup_dir = paths.backup_dir / "groundhog-adopt-20260101-000000"
+    (backup_dir / "files").mkdir(parents=True)
+    (backup_dir / "manifest.json").write_text(
+        json.dumps({"files": [{"rel": bad_rel, "kind": "file"}]}),
+        encoding="utf-8",
+    )
+
+    unlink_called = False
+
+    def fake_unlink(_paths: GroundhogPaths) -> int:
+        nonlocal unlink_called
+        unlink_called = True
+        return 0
+
+    monkeypatch.setattr("groundhog.adopt.cmd_unlink", fake_unlink)
+
+    assert cmd_clean(paths, restore=str(backup_dir), dry_run=True) == 1
+    assert cmd_clean(paths, restore=str(backup_dir), dry_run=False) == 1
+    assert "Invalid backup manifest" in capsys.readouterr().err
+    assert unlink_called is False
+    assert outside_victim.read_text(encoding="utf-8") == "original\n"
+
+
+def test_clean_restore_rejects_symlink_escape_in_home_and_backup(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    paths = _make_fake_repo(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    outside_file = outside / "target.txt"
+    outside_file.write_text("keep-me\n", encoding="utf-8")
+
+    # 1. Symlinked parent in home_dir escaping home_dir
+    (paths.home_dir / "linkdir").symlink_to(outside)
+    backup_dir = paths.backup_dir / "groundhog-adopt-20260101-000001"
+    (backup_dir / "files" / "linkdir").mkdir(parents=True)
+    (backup_dir / "files" / "linkdir" / "target.txt").write_text("overwrite\n", encoding="utf-8")
+    (backup_dir / "manifest.json").write_text(
+        json.dumps({"files": [{"rel": "linkdir/target.txt", "kind": "file"}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("groundhog.adopt.cmd_unlink", lambda _: 0)
+
+    assert cmd_clean(paths, restore=str(backup_dir), dry_run=False) == 1
+    assert "escapes" in capsys.readouterr().err
+    assert outside_file.read_text(encoding="utf-8") == "keep-me\n"
+
+    # 2. Symlinked parent in backup_dir/files escaping backup_dir/files
+    backup_dir2 = paths.backup_dir / "groundhog-adopt-20260101-000002"
+    (backup_dir2 / "files").mkdir(parents=True)
+    (backup_dir2 / "files" / "bklink").symlink_to(outside)
+    (backup_dir2 / "manifest.json").write_text(
+        json.dumps({"files": [{"rel": "bklink/target.txt", "kind": "file"}]}),
+        encoding="utf-8",
+    )
+    assert cmd_clean(paths, restore=str(backup_dir2), dry_run=False) == 1
+    assert "escapes" in capsys.readouterr().err
+    assert not (paths.home_dir / "bklink" / "target.txt").exists()
+
+
+def test_apply_adopt_files_skips_dangling_symlinks_and_quotes_dock_apps(tmp_path: Path) -> None:
+    paths = _make_fake_repo(tmp_path)
+    (paths.home_dir / ".ssh").mkdir()
+    (paths.home_dir / ".ssh" / "config").write_text("Host box\n", encoding="utf-8")
+    (paths.home_dir / ".zshrc").write_text("# clean zshrc\n", encoding="utf-8")
+
+    # Plant dangling symlinks at all three *.local destinations
+    dangling_targets = [
+        tmp_path / "dangling-gitconfig",
+        tmp_path / "dangling-ssh",
+        tmp_path / "dangling-zshrc",
+    ]
+    (paths.home_dir / ".gitconfig.local").symlink_to(dangling_targets[0])
+    (paths.home_dir / ".ssh" / "config.local").symlink_to(dangling_targets[1])
+    (paths.home_dir / ".zshrc.local").symlink_to(dangling_targets[2])
+
+    tricky_app = '/Applications/Weird: "App" #1\nInjected.app'
+    plan = AdoptPlan(
+        dock_apps=["/Applications/Ghostty.app", tricky_app],
+        git_identity={"user.signingkey": "~/.ssh/id_sign.pub"},
+        ssh_config_present=True,
+        zshrc_present=True,
+    )
+
+    written = _apply_adopt_files(paths, plan, quiet=True)
+    for target in dangling_targets:
+        assert not target.exists(), f"must not write through dangling symlink to {target}"
+    assert not any(".local" in item for item in written)
+
+    cfg_text = (paths.custom_dir / "config.yml").read_text(encoding="utf-8")
+    assert '  - "/Applications/Ghostty.app"\n' in cfg_text
+    assert f"  - {json.dumps(tricky_app)}\n" in cfg_text
+
+
+def test_managed_bin_names_includes_agency_kb_and_clean_removes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert "agency-kb" in MANAGED_BIN_NAMES
+    paths = _make_fake_repo(tmp_path)
+    paths.local_bin_dir.mkdir(parents=True)
+    kb_bin = paths.local_bin_dir / "agency-kb"
+    kb_bin.write_text("#!/usr/bin/env bash\n# Managed by Groundhog\n", encoding="utf-8")
+    monkeypatch.setattr("groundhog.adopt.cmd_unlink", lambda _: 0)
+
+    assert cmd_clean(paths, dry_run=False) == 0
+    assert not kb_bin.exists()

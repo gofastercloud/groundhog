@@ -26,6 +26,7 @@ from groundhog.ops import (
     cmd_unlink,
     cmd_verify_custom,
     get_targets,
+    is_managed_link,
 )
 from groundhog.tui import MenuState, build_menu_items
 
@@ -55,6 +56,56 @@ def test_parse_manifest_lines_valid_and_invalid(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="expected 'src:target'"):
         parse_manifest_lines("not-a-valid-line", custom, home)
 
+    with pytest.raises(ValueError, match="absolute source path"):
+        parse_manifest_lines("/etc/passwd:~/.foo", custom, home)
+
+    with pytest.raises(ValueError, match="traversal"):
+        parse_manifest_lines("../secret:~/.foo", custom, home)
+
+    with pytest.raises(ValueError, match="traversal"):
+        parse_manifest_lines("sub/../../secret:~/.foo", custom, home)
+
+    with pytest.raises(ValueError, match="traversal"):
+        parse_manifest_lines(".:~/.foo", custom, home)
+
+    # Symlink inside custom_dir pointing outside must also be rejected
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "leak.txt").write_text("secret\n", encoding="utf-8")
+    custom.mkdir()
+    (custom / "escape").symlink_to(outside)
+    with pytest.raises(ValueError, match="escapes"):
+        parse_manifest_lines("escape/leak.txt:~/.foo", custom, home)
+
+
+def test_is_managed_link_rejects_sibling_prefix_and_traversal(tmp_path: Path) -> None:
+    repo = tmp_path / "groundhog"
+    sibling = tmp_path / "groundhog-other"
+    home = tmp_path / "home"
+    (repo / "zsh").mkdir(parents=True)
+    (repo / "zsh" / ".zshrc").write_text("# repo\n", encoding="utf-8")
+    sibling.mkdir()
+    (sibling / ".zshrc").write_text("# sibling\n", encoding="utf-8")
+    home.mkdir()
+
+    paths = GroundhogPaths(repo_dir=repo, home_dir=home)
+
+    sibling_link = home / ".zshrc-sibling"
+    sibling_link.symlink_to(sibling / ".zshrc")
+    assert is_managed_link(paths, sibling_link) is False
+
+    traversal_link = home / ".zshrc-traversal"
+    traversal_link.symlink_to(repo / ".." / "groundhog-other" / ".zshrc")
+    assert is_managed_link(paths, traversal_link) is False
+
+    managed_abs = home / ".zshrc-abs"
+    managed_abs.symlink_to(repo / "zsh" / ".zshrc")
+    assert is_managed_link(paths, managed_abs) is True
+
+    managed_rel = home / ".zshrc-rel"
+    managed_rel.symlink_to(Path("..") / "groundhog" / "zsh" / ".zshrc")
+    assert is_managed_link(paths, managed_rel) is True
+
 
 def test_every_stow_package_has_targets() -> None:
     paths = GroundhogPaths(repo_dir=REPO_ROOT, home_dir=Path.home())
@@ -65,18 +116,18 @@ def test_every_stow_package_has_targets() -> None:
 
 def test_extract_last_command_output_oh_my_posh_and_plain() -> None:
     omp_lines = [
-        "mac dave ~/code \uf105 echo hello",
+        "mac dev ~/code \uf105 echo hello",
         "hello",
         "world",
-        "mac dave ~/code \uf105 ",
+        "mac dev ~/code \uf105 ",
     ]
     assert extract_last_command_output(omp_lines) == "hello\nworld"
 
     plain_lines = [
-        "dave@mac:~/code$ ls",
+        "dev@mac:~/code$ ls",
         "file1.txt",
         "file2.txt",
-        "dave@mac:~/code$ ",
+        "dev@mac:~/code$ ",
     ]
     assert extract_last_command_output(plain_lines) == "file1.txt\nfile2.txt"
 
@@ -230,6 +281,7 @@ def test_link_status_diff_capture_unlink_in_isolated_home(tmp_path: Path) -> Non
         err=io.StringIO(),
     )
     assert rc == 0
+    assert (home / ".backups").stat().st_mode & 0o777 == 0o700
     assert (home / ".zshrc").is_symlink()
     assert (home / ".zprofile").is_symlink()
     assert list((home / ".backups").glob(".zprofile.backup.*"))
@@ -345,7 +397,118 @@ def test_cmd_ansible_skips_sudoers_staging_when_detached_sudo_works(
 
     assert rc == 0
     assert calls == [
-        ["sudo", "-n", "true"],
+        ["/usr/bin/sudo", "-n", "true"],
         ["ansible-playbook", str(paths.ansible_playbook), "--tags", "sudo", "--check", "--diff"],
     ]
     assert "non-interactive sudo" in out.getvalue()
+
+
+def test_cmd_ansible_hardens_sudo_cleanup_warns_and_joins_keepalive(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    fake_sudoers = tmp_path / "99-groundhog-ansible"
+    calls: list[list[str]] = []
+    join_timeouts: list[float | None] = []
+
+    class FakeProc:
+        def __init__(self, returncode: int = 0) -> None:
+            self.returncode = returncode
+
+    class TrackingThread:
+        def __init__(self, *, target: object, daemon: bool = False) -> None:
+            self._target = target
+            self.daemon = daemon
+            self.started = False
+
+        def start(self) -> None:
+            self.started = True
+
+        def join(self, timeout: float | None = None) -> None:
+            join_timeouts.append(timeout)
+            # Keepalive thread must be joined BEFORE sudo -k is invoked.
+            assert ["/usr/bin/sudo", "-k"] not in calls
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> FakeProc:
+        calls.append(cmd)
+        if cmd == ["/usr/bin/sudo", "-n", "true"]:
+            return FakeProc(1)
+        if cmd[:3] == ["/usr/bin/sudo", "sh", "-c"]:
+            fake_sudoers.write_text("Defaults timestamp_type=global\n", encoding="utf-8")
+            return FakeProc(0)
+        if cmd == ["/usr/bin/sudo", "-n", "rm", "-f", str(fake_sudoers)]:
+            # Simulate expired sudo ticket: rm fails and drop-in stays on disk.
+            return FakeProc(1)
+        return FakeProc(0)
+
+    monkeypatch.setattr("groundhog.ops.ANSIBLE_SUDOERS_TMP", fake_sudoers)
+    monkeypatch.setattr(
+        "groundhog.ops.shutil.which",
+        lambda _name: "/opt/homebrew/bin/ansible-playbook",
+    )
+    monkeypatch.setattr("groundhog.ops.subprocess.run", fake_run)
+    monkeypatch.setattr("groundhog.ops.threading.Thread", TrackingThread)
+    monkeypatch.setattr("groundhog.ops.sys.stdin", io.StringIO())
+
+    paths = GroundhogPaths(repo_dir=tmp_path, home_dir=tmp_path)
+    out = io.StringIO()
+    err = io.StringIO()
+    rc = cmd_ansible(paths, ["--tags", "sudo"], out=out, err=err)
+
+    assert rc == 0
+    assert join_timeouts == [2]
+    assert ["/usr/bin/sudo", "-n", "rm", "-f", str(fake_sudoers)] in calls
+    assert ["/usr/bin/sudo", "rm", "-f", str(fake_sudoers)] not in calls
+    assert calls[-1] == ["/usr/bin/sudo", "-k"]
+    assert "WARNING" in err.getvalue()
+    assert str(fake_sudoers) in err.getvalue()
+    assert "Defaults timestamp_type=global" in err.getvalue()
+
+
+def test_cmd_ansible_tty_fallback_removes_sudoers_dropin(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    fake_sudoers = tmp_path / "99-groundhog-ansible"
+    calls: list[list[str]] = []
+
+    class FakeProc:
+        def __init__(self, returncode: int = 0) -> None:
+            self.returncode = returncode
+
+    class FakeTTY(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> FakeProc:
+        calls.append(cmd)
+        if cmd == ["/usr/bin/sudo", "-n", "true"]:
+            return FakeProc(1)
+        if cmd[:3] == ["/usr/bin/sudo", "sh", "-c"]:
+            fake_sudoers.write_text("Defaults timestamp_type=global\n", encoding="utf-8")
+            return FakeProc(0)
+        if cmd == ["/usr/bin/sudo", "-n", "rm", "-f", str(fake_sudoers)]:
+            return FakeProc(1)
+        if cmd == ["/usr/bin/sudo", "rm", "-f", str(fake_sudoers)]:
+            fake_sudoers.unlink(missing_ok=True)
+            return FakeProc(0)
+        return FakeProc(0)
+
+    monkeypatch.setattr("groundhog.ops.ANSIBLE_SUDOERS_TMP", fake_sudoers)
+    monkeypatch.setattr(
+        "groundhog.ops.shutil.which",
+        lambda _name: "/opt/homebrew/bin/ansible-playbook",
+    )
+    monkeypatch.setattr("groundhog.ops.subprocess.run", fake_run)
+    monkeypatch.setattr("groundhog.ops.sys.stdin", FakeTTY())
+
+    paths = GroundhogPaths(repo_dir=tmp_path, home_dir=tmp_path)
+    out = io.StringIO()
+    err = io.StringIO()
+    rc = cmd_ansible(paths, [], out=out, err=err)
+
+    assert rc == 0
+    assert ["/usr/bin/sudo", "rm", "-f", str(fake_sudoers)] in calls
+    assert not fake_sudoers.exists()
+    assert "retrying interactively" in err.getvalue()
+    assert "remains active" not in err.getvalue()

@@ -40,6 +40,7 @@ MANAGED_BIN_NAMES: tuple[str, ...] = (
     "agent-box",
     "agency-install",
     "agency-dash",
+    "agency-kb",
     "agency-report",
     "interactive-shell",
     "ghostty-tmux",
@@ -200,19 +201,82 @@ def scan_adopt(paths: GroundhogPaths, *, include_system: bool = True) -> AdoptPl
     return plan
 
 
+def _validate_rel_path(rel: str) -> Path:
+    """Validate that `rel` is a non-empty relative path without `.` or `..` traversal."""
+    if not isinstance(rel, str) or not rel or not rel.strip() or "\x00" in rel:
+        raise ValueError(f"Invalid relative path: {rel!r}")
+    rel_path = Path(rel)
+    if rel_path.is_absolute():
+        raise ValueError(f"Absolute path is not allowed: {rel!r}")
+    parts = rel_path.parts
+    if not parts or any(part in ("", ".", "..") for part in parts):
+        raise ValueError(f"Path traversal or empty segment is not allowed: {rel!r}")
+    return rel_path
+
+
+def _confine_path(root: Path, rel: str) -> Path:
+    """Resolve `rel` under `root`, ensuring parent and target stay strictly inside `root`."""
+    rel_path = _validate_rel_path(rel)
+    root_resolved = root.resolve()
+    candidate = root_resolved / rel_path
+
+    # Resolve parent directories so symlinked ancestors cannot escape `root`,
+    # without dereferencing a final symlink component itself.
+    parent_resolved = candidate.parent.resolve()
+    if not parent_resolved.is_relative_to(root_resolved):
+        raise ValueError(f"Path {rel!r} escapes {root_resolved} via symlinked parent")
+
+    confined = parent_resolved / candidate.name
+    if confined == root_resolved or not confined.is_relative_to(root_resolved):
+        raise ValueError(f"Path {rel!r} escapes {root_resolved}")
+
+    if confined.exists() and not confined.is_symlink():
+        resolved_target = confined.resolve()
+        if resolved_target == root_resolved or not resolved_target.is_relative_to(root_resolved):
+            raise ValueError(f"Resolved target for {rel!r} escapes {root_resolved}")
+
+    return confined
+
+
+def _has_unmanaged_escaping_parent(paths: GroundhogPaths, rel_path: Path) -> bool:
+    """Return True if a parent of `home_dir / rel_path` escapes via an unmanaged symlink."""
+    home_resolved = paths.home_dir.resolve()
+    candidate = home_resolved / rel_path
+    if candidate.parent.resolve().is_relative_to(home_resolved):
+        return False
+    cur = candidate.parent
+    while cur != home_resolved and cur != cur.parent:
+        if cur.is_symlink() and is_managed_link(paths, cur):
+            return False
+        cur = cur.parent
+    return True
+
+
 def _backup_conflicts(paths: GroundhogPaths, plan: AdoptPlan) -> Path:
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     dest_root = paths.backup_dir / f"groundhog-adopt-{stamp}"
+    files_root = dest_root / "files"
+
+    # Validate every conflict path before creating directories or copying files.
+    confined_entries: list[tuple[str, Path, Path]] = []
+    for rel in plan.conflicts:
+        src = _confine_path(paths.home_dir, rel)
+        dst = _confine_path(files_root, rel)
+        confined_entries.append((rel, src, dst))
+
+    paths.backup_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(paths.backup_dir, 0o700)
     dest_root.mkdir(parents=True, exist_ok=True)
     os.chmod(dest_root, 0o700)
+    files_root.mkdir(parents=True, exist_ok=True)
 
     manifest_files: list[dict[str, object]] = []
-    for rel in plan.conflicts:
-        src = paths.home_dir / rel
+    for rel, src, dst in confined_entries:
         if not (src.exists() or src.is_symlink()):
             continue
-        dst = dest_root / "files" / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
+        # Re-verify confinement right before writing into the backup tree.
+        dst = _confine_path(files_root, rel)
         if src.is_symlink():
             os.symlink(os.readlink(src), dst)
             manifest_files.append({"rel": rel, "kind": "symlink"})
@@ -259,7 +323,9 @@ def _apply_adopt_files(paths: GroundhogPaths, plan: AdoptPlan, *, quiet: bool = 
         cfg = paths.custom_dir / "config.yml"
         existing = cfg.read_text(encoding="utf-8") if cfg.is_file() else "---\n"
         if not re.search(r"^dock_apps:", existing, re.M):
-            dock_yaml = "\ndock_apps:\n" + "".join(f"  - {app}\n" for app in plan.dock_apps)
+            dock_yaml = "\ndock_apps:\n" + "".join(
+                f"  - {json.dumps(app)}\n" for app in plan.dock_apps
+            )
             cfg.write_text(existing.rstrip() + "\n" + dock_yaml, encoding="utf-8")
             written.append(f"custom/config.yml (dock_apps: {len(plan.dock_apps)})")
 
@@ -277,7 +343,7 @@ def _apply_adopt_files(paths: GroundhogPaths, plan: AdoptPlan, *, quiet: bool = 
 
     if "user.signingkey" in plan.git_identity:
         gl = paths.home_dir / ".gitconfig.local"
-        if not gl.exists():
+        if not (gl.exists() or gl.is_symlink()):
             gl.write_text(
                 f"[user]\n    signingkey = {plan.git_identity['user.signingkey']}\n",
                 encoding="utf-8",
@@ -286,14 +352,14 @@ def _apply_adopt_files(paths: GroundhogPaths, plan: AdoptPlan, *, quiet: bool = 
 
     if plan.ssh_config_present:
         ssh_local = paths.home_dir / ".ssh" / "config.local"
-        if not ssh_local.exists():
+        if not (ssh_local.exists() or ssh_local.is_symlink()):
             shutil.copy2(paths.home_dir / ".ssh" / "config", ssh_local)
             os.chmod(ssh_local, 0o600)
             written.append("~/.ssh/config.local")
 
     if plan.zshrc_present and not plan.secret_warnings:
         zlocal = paths.home_dir / ".zshrc.local"
-        if not zlocal.exists():
+        if not (zlocal.exists() or zlocal.is_symlink()):
             shutil.copy2(paths.home_dir / ".zshrc", zlocal)
             written.append("~/.zshrc.local")
 
@@ -420,6 +486,39 @@ def cmd_clean(
         print(f"Backup manifest not found at {backup_dir / 'manifest.json'}.", file=sys.stderr)
         return 1
 
+    restore_entries: list[tuple[str, str]] = []
+    files_root: Path | None = None
+    if backup_dir is not None:
+        files_root = backup_dir / "files"
+        if files_root.is_symlink():
+            print(
+                f"Refusing to restore from symlinked backup files directory: {files_root}",
+                file=sys.stderr,
+            )
+            return 1
+        try:
+            manifest = json.loads((backup_dir / "manifest.json").read_text(encoding="utf-8"))
+            raw_files = manifest.get("files", [])
+            if not isinstance(raw_files, list):
+                raise ValueError("Manifest 'files' field must be a list")
+            for entry in raw_files:
+                if not isinstance(entry, dict) or "rel" not in entry:
+                    raise ValueError(f"Malformed manifest entry: {entry!r}")
+                rel = entry["rel"]
+                if not isinstance(rel, str):
+                    raise ValueError(f"Manifest entry 'rel' must be a string: {rel!r}")
+                rel_path = _validate_rel_path(rel)
+                _confine_path(files_root, rel)
+                if _has_unmanaged_escaping_parent(paths, rel_path):
+                    raise ValueError(
+                        f"Restore destination for {rel!r} escapes {paths.home_dir.resolve()}"
+                    )
+                kind = str(entry.get("kind", "file"))
+                restore_entries.append((rel, kind))
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            print(f"Invalid backup manifest {backup_dir / 'manifest.json'}: {exc}", file=sys.stderr)
+            return 1
+
     manual_to_remove = [dst for _, dst in manual_links(paths) if is_managed_link(paths, dst)]
     bins_to_remove = [
         paths.local_bin_dir / name
@@ -435,9 +534,8 @@ def cmd_clean(
         for p in bins_to_remove:
             print(f"  Would remove wrapper: {p}")
         if backup_dir is not None:
-            manifest = json.loads((backup_dir / "manifest.json").read_text(encoding="utf-8"))
-            for entry in manifest.get("files", []):
-                print(f"  Would restore: ~/{entry['rel']} (from {backup_dir.name})")
+            for rel, _kind in restore_entries:
+                print(f"  Would restore: ~/{rel} (from {backup_dir.name})")
         return 0
 
     cmd_unlink(paths)
@@ -448,13 +546,14 @@ def cmd_clean(
         p.unlink(missing_ok=True)
         print(f"  removed bin:  {p}")
 
-    if backup_dir is not None:
-        manifest = json.loads((backup_dir / "manifest.json").read_text(encoding="utf-8"))
-        for entry in manifest.get("files", []):
-            rel = str(entry["rel"])
-            kind = str(entry.get("kind", "file"))
-            src = backup_dir / "files" / rel
-            dst = paths.home_dir / rel
+    if backup_dir is not None and files_root is not None:
+        for rel, kind in restore_entries:
+            try:
+                src = _confine_path(files_root, rel)
+                dst = _confine_path(paths.home_dir, rel)
+            except ValueError as exc:
+                print(f"Refusing to restore {rel!r}: {exc}", file=sys.stderr)
+                return 1
             if not (src.exists() or src.is_symlink()):
                 continue
             dst.parent.mkdir(parents=True, exist_ok=True)
