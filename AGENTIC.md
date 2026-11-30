@@ -33,21 +33,21 @@ cd ~/groundhog
 ```
 
 What those roles configure for you:
-- **Claude Code** (`roles/claude_code`): merges OS-level Seatbelt sandboxing (`sandbox.enabled: true`, `allowUnsandboxedCommands: false`), widened secret-path `Read`/`Edit`/`Write` deny rules (`~/.ssh/**`, `~/.aws/**`, `~/.config/gh/**`, `~/.gnupg/**`, `~/.config/private/**`, `.env*`, `*.pem`, `*.key`), destructive push blocks (`git push --force`, `--force-with-lease`, `+*`, `--delete`), and an automatic `ruff` formatter hook into `~/.claude/settings.json` without overwriting your existing plugins, theme, or model settings.
-- **Antigravity CLI** (`roles/antigravity`): writes `~/.gemini/antigravity-cli/settings.json` with templated `trustedWorkspaces` (no hardcoded home-directory paths).
-- **Codex CLI** (`roles/codex`): scaffolds `~/.codex/config.toml` (`force: false`) with `approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`, `network_access = false`, and `shell_environment_policy` (`inherit = "core"`).
-- **Agent GitHub broker** (`roles/agent_git`): templates `~/.config/groundhog/agent-git.json`, installs `~/.local/bin/agent-git` and `~/.local/bin/agent-gh` (1-hour single-repo GitHub App tokens + dedicated signing-only SSH key, keeping your Secretive master keys untouched), and links `skills/agent-git` into Claude, Antigravity, and Codex.
+- **Claude Code** (`roles/claude_code`): merges OS-level Seatbelt sandboxing (`sandbox.enabled: true`, `allowUnsandboxedCommands: false`), Seatbelt `sandbox.filesystem.denyRead` blocks (`~/.ssh`, `~/.aws`, `~/.config/gh`, `~/.config/groundhog`, `~/.config/private`, `~/.gnupg`, `~/.kube`, `~/.netrc`, `~/.secrets`, `~/.supabase`, `~/.terraform.d`, `.env*`, `*.pem`, `*.key`), matching `Read`/`Edit`/`Write` deny rules (including `~/.config/groundhog/**`), destructive push blocks (`git push --force`, `--force-with-lease`, `+*`, `--delete`), and an automatic `ruff` formatter hook into `~/.claude/settings.json` without overwriting your existing plugins, theme, or model settings.
+- **Antigravity CLI** (`roles/antigravity`): writes `~/.gemini/antigravity-cli/settings.json` with templated `trustedWorkspaces` (no hardcoded home-directory paths) and links `skills/groundhog` into `~/.gemini/antigravity/skills` and `~/.gemini/config/skills`.
+- **Codex CLI** (`roles/codex`): scaffolds `~/.codex/config.toml` (`force: false`) with `approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`, `network_access = false`, and `shell_environment_policy` (`inherit = "core"`), and links `skills/groundhog` into `~/.codex/skills`.
+- **Agent GitHub broker** (`roles/agent_git`): templates `~/.config/groundhog/agent-git.json`, installs `~/.local/bin/agent-git` and `~/.local/bin/agent-gh` (1-hour single-repo GitHub App tokens + dedicated signing-only SSH key at `~/.config/groundhog/agent_sign_ed25519.pub`, keeping your Secretive master keys untouched), and links `skills/agent-git` into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`.
 
 ## 2. Defence in depth (why deny lists alone are not enough)
 
-Agent deny lists are helpful guardrails, not hard OS boundaries. A prompt-injected shell command can still invoke Python or Node to read whatever your user account can read. Groundhog layers four real boundaries underneath the agent:
+Agent deny lists are helpful guardrails, not hard OS boundaries. Even with Claude Code's Seatbelt `sandbox.filesystem.denyRead`, an unsandboxed host process running under your UID can still read whatever your user account can read. Groundhog layers four real boundaries underneath the agent:
 
 | Layer | What Groundhog enforces | Why it matters |
 |-------|-------------------------|----------------|
 | **Hardware-bound SSH** | [Secretive](https://github.com/maxgoedjen/secretive) Secure Enclave keys + `ForwardAgent no` | There is no `~/.ssh/id_ed25519` file on disk for an agent to exfiltrate. |
-| **Supply-chain cooldowns** | 7-day release delays in `uv` (`exclude-newer`), `mise` (`minimum_release_age`), and `npm` (`min-release-age`) + `npm` `ignore-scripts=true` + venv-only `pip` | Blocks freshly published supply-chain malware (TeamPCP-style attacks) and malicious `postinstall` hooks when agents install dependencies. |
+| **Supply-chain cooldowns** | 7-day release delays in `uv` (`exclude-newer = "7 days"`), `mise` (`minimum_release_age = "7d"`), `npm` (`min-release-age=7` + `ignore-scripts=true`), and `bun` (`~/.bunfig.toml`: `minimumReleaseAge = 604800`) + venv-only `pip` | Blocks freshly published supply-chain malware (TeamPCP-style attacks) and malicious `postinstall` hooks when agents install dependencies. |
 | **Git & secret hygiene** | Global Git `init.templateDir` Gitleaks hook, `pre-commit` + `pre-push` Gitleaks range scanning, `git` `fsckObjects=true`, `trufflehog`, `osv-scanner` | Every brand-new repo gets staged-secret protection automatically, and `--no-verify` commits are caught before push. |
-| **Container & host walls** | OrbStack LAN/SSH exposure off, macOS Firewall + Stealth Mode, 60s `sudo` cache (no `NOPASSWD`), `agent-box` | Keeps local services off the LAN and gives you a zero-credential sandbox on demand. |
+| **Container & host walls** | Root-owned PAM staging (`/usr/local/lib/pam/`), OrbStack LAN/SSH exposure off, macOS Firewall + Stealth Mode, 60s `sudo` cache (no `NOPASSWD`), offline `agent-box` | Keeps local services off the LAN, stops user-writable PAM escalation, and gives you a zero-credential container sandbox on demand. |
 
 ## 3. Run parallel agents cleanly with `gwt` + `sesh`
 
@@ -71,9 +71,10 @@ If a repo has a `.worktreeinclude` file (one relative path per line, such as loc
 
 ## 4. Isolate untrusted repos and test runs with `agent-box`
 
-When you want to poke at an unfamiliar repository, test an autonomous loop, or run untrusted install/test scripts, use `agent-box` (`~/.local/bin/agent-box` / `autoload/orb.nu`). It auto-starts OrbStack if stopped, auto-builds Groundhog's lightweight non-root `groundhog-agent-box:latest` image (Python 3.13, `uv` with 7-day cooldown, `ruff`, `pytest`, `git`, `ripgrep`, `make`), and launches a disposable container (`--rm`) with:
-- **Only** your target directory mounted at `/workspace` (zero `~/.ssh`, `~/.aws`, `~/.config/groundhog`, or host `$HOME` visibility)
-- `--read-only` root filesystem, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--pids-limit 256`
+When you want to poke at an unfamiliar repository, test an autonomous loop, or run untrusted install/test scripts, use `agent-box` (`~/.local/bin/agent-box` / `autoload/orb.nu`). It auto-starts OrbStack if stopped, auto-builds Groundhog's lightweight non-root `groundhog-agent-box:latest` image (Python 3.13, `uv` with 7-day cooldown, `ruff`, `pytest`, `git`, `ripgrep`, `make`), and launches a disposable container (`--rm --init`) with:
+- **Non-root & resource caps**: `--user 1000:1000`, `--read-only` root filesystem, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--pids-limit 256`, `--memory 4g`, and `--cpus 4` (tunable via `--memory` / `--cpus`)
+- **Only your target directory at `/workspace` + sensitive-dir mount guards**: refuses to mount `/`, `/Users`, `$HOME`, `~/.config`, or `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/groundhog`, `~/.config/gh` (and their subtrees) unless you explicitly pass `--allow-sensitive-dir`
+- **Read-only `.git` by default**: overlays `${MOUNT_DIR}/.git` at `/workspace/.git:ro` and refuses symlinked `.git` paths so untrusted code cannot tamper with Git hooks or `.git/config` (pass `--rw-git` only when read-write `.git` access is intentionally needed)
 - **Network disabled by default** (`--network=none`; pass `--net` only when outbound access is actually required)
 
 ```nu
@@ -87,13 +88,13 @@ agent-box --dir ../wt -- uv run pytest -q
 # Rebuild the local groundhog-agent-box image
 agent-box --build
 
-# Custom image with outbound network
-agent-box --net --image python:3.13-slim
+# Custom image with outbound network and higher memory cap
+agent-box --net --memory 8g --image python:3.13-slim
 ```
 
 ## 5. Vendor-agnostic autonomous agency (`groundhog-agency`)
 
-Enable `agency_enabled: true` and `agent_git_enabled: true` to link the canonical `/spec`, `/next`, `/next-all`, `/retro`, and `/handoff` skills into Claude Code, Antigravity, and Codex, install `agency-{install,dash,report,kb}`, and back your cross-project BM25 knowledge base (`~/.agency-kb`) in `custom/agency-kb/` for cross-Mac sync:
+Enable `agency_enabled: true` and `agent_git_enabled: true` to link all 9 canonical `groundhog-agency` skills (`/spec`, `/next`, `/next-all`, `/full-auto`, `/architect`, `/frontend-design`, `/research`, `/retro`, `/handoff`) into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`, install the 4 CLI wrappers (`agency-install`, `agency-dash`, `agency-report`, `agency-kb`), and back your cross-project BM25 knowledge base (`~/.agency-kb`) in `custom/agency-kb/` for cross-Mac sync:
 
 ```nu
 # One-command repo onboarding (files, readiness pre-flight, CODEOWNERS, labels, signed ruleset, setup PR)
@@ -104,29 +105,29 @@ agency-dash up --vendor claude   # or --vendor codex
 
 # Search your cross-project second brain & check first-pass reviewer metrics
 agency-kb search "ffmpeg audio" --top 5
-python3 .claude/hooks/gtq.py metrics
+agency-report
 ```
 
-Implementers and reviewers run verification inside offline `agent-box` by default, sign commits via `agent-git` (dedicated signing-only key in `~/.config/groundhog/`), ship PRs via `agent-gh` respecting each repo's `autonomous` vs `human-review` policy, and distil build learnings into `custom/agency-kb/` via `/retro`. (`groundhog-agency` also works standalone without Groundhog — see its [USAGE.md](https://github.com/gofastercloud/groundhog-agency/blob/main/USAGE.md).)
+Implementers and reviewers run verification inside offline `agent-box` by default (including automated visual reviewer checks on UI/frontend changes alongside `/frontend-design`), sign commits via `agent-git` (dedicated signing-only key at `~/.config/groundhog/agent_sign_ed25519.pub`), ship PRs via `agent-gh` respecting each repo's `autonomous` vs `human-review` policy, and distil build learnings into `custom/agency-kb/` via `/retro`. (`groundhog-agency` also works standalone without Groundhog — see its [USAGE.md](https://github.com/gofastercloud/groundhog-agency/blob/main/USAGE.md).)
 
-## 5. Autonomous GitHub workflow (`agent-git` & `agent-gh`)
+## 6. Autonomous GitHub workflow (`agent-git` & `agent-gh`)
 
-When `agent_git_enabled` is on, agents sign commits with a dedicated, revocable signing-only SSH key and push/PR via **1-hour, single-repository** GitHub App tokens — leaving your Secretive master keys untouched:
+When `agent_git_enabled` is on, agents sign commits with a dedicated, revocable signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`) and push/PR via **1-hour, single-repository** GitHub App tokens — leaving your Secretive master keys untouched:
 
 ```nu
-agent-git checkout -b agent/codex/fix-parser
-agent-git add ...
-AGENT_NAME="Codex Agent" agent-git commit -m "Fix edge case in parser"
+agent-git switch -c agent/codex/fix-parser
+agent-git add src/parser.py
+with-env { AGENT_NAME: "Codex Agent" } { agent-git commit -m "Fix edge case in parser" }
 agent-git push -u origin agent/codex/fix-parser
 agent-gh pr create --fill --label agent-authored
 ```
 
-- Direct pushes to `main`/`master` and non-`agent/*` branches are blocked locally and enforced server-side via GitHub Branch Rulesets.
-- Repos listed as `human-review` in `agent_git_repo_policies` block `agent-gh pr merge` locally (in addition to GitHub requiring human PR approval); autonomous repos can squash-merge once checks pass.
+- `agent-git` blocks global `-c`, `--config-env`, `--exec-path`, `--git-dir`, and `--work-tree` overrides, restricts `git push` to an explicit allowlist of safe flags, and rejects direct pushes to `main`/`master` or non-`agent/*` branches.
+- Unlisted repos default to `autonomous`. Repos listed as `human-review` in `agent_git_repo_policies` block `agent-gh pr merge` as well as `agent-gh api` merge mutations (HTTP `PUT`, REST merge endpoints, GraphQL merge mutations, and unverified `--input`/`@file` GraphQL payloads) locally — backing up server-side GitHub Branch Rulesets, which remain the authoritative security boundary (see [SECURITY.md](SECURITY.md)).
 - Run `./groundhog agent-git status` to inspect App ID, signing key, Keychain status, and repo policies.
 
-## 6. Secrets & MCP hygiene
+## 7. Secrets & MCP hygiene
 
 - **Organise secrets outside Groundhog.** Groundhog deliberately avoids keeping a plaintext secrets file on disk. Use your preferred secrets manager (such as 1Password CLI `op run`, macOS Keychain, or `sops`/`age`) to inject credentials per command rather than exporting them globally or dropping live `.env` files inside agent workspaces.
 - **Prefer local CLIs over stacking MCP servers.** Tools like `gh`, `uv`, `ruff`, `ast-grep`, `jq`, `yq`, and `difftastic` burn far fewer context tokens than bloated MCP schemas and avoid running unpinned `npx -y` servers.
-- **Keep `AGENTS.md` and `skills/groundhog/SKILL.md` wired up.** Both `groundhog` and `custom.example/` include `AGENTS.md` (with a `CLAUDE.md` `@AGENTS.md` pointer), and `skills/groundhog/SKILL.md` teaches any coding agent how to install apps, edit dotfiles, and verify changes declaratively. When `claude_code_enabled` or `antigravity_enabled` is on, Groundhog symlinks `skills/groundhog` straight into `~/.claude/skills/groundhog` and `~/.gemini/antigravity/skills/groundhog`.
+- **Keep `AGENTS.md` and `skills/groundhog/SKILL.md` wired up.** Both `groundhog` and `custom.example/` include `AGENTS.md` (with a `CLAUDE.md` `@AGENTS.md` pointer), and `skills/groundhog/SKILL.md` teaches any coding agent how to install apps, edit dotfiles, and verify changes declaratively. When the corresponding agent flags are on, Groundhog symlinks its skills straight into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`.

@@ -6,9 +6,9 @@
 
 > Wake up on a brand-new Mac, run one script, and get the exact same desk back.
 
-**Interactive site:** [gofastercloud.github.io/groundhog](https://gofastercloud.github.io/groundhog/) · **Agentic coding guide:** [AGENTIC.md](AGENTIC.md) · **Agent skill:** [skills/groundhog/SKILL.md](skills/groundhog/SKILL.md) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+**Interactive site:** [gofastercloud.github.io/groundhog](https://gofastercloud.github.io/groundhog/) · **Agentic coding guide:** [AGENTIC.md](AGENTIC.md) · **Security policy:** [SECURITY.md](SECURITY.md) · **Agent skill:** [skills/groundhog/SKILL.md](skills/groundhog/SKILL.md) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
-Groundhog is a macOS workstation setup built on [Ansible](https://docs.ansible.com/), [Homebrew](https://brew.sh/), [GNU Stow](https://www.gnu.org/software/stow/), and a zero-dependency Python CLI + `curses` TUI (`./groundhog`). It sets up a Nushell-first terminal (Ghostty, tmux, Neovim, Catppuccin Mocha), `uv` and `mise` with 7-day supply-chain cooldowns, post-quantum-first SSH with [Secretive](https://github.com/maxgoedjen/secretive), sensible macOS defaults, VS Code settings and extensions, and hardened OrbStack settings.
+Groundhog is a macOS workstation setup built on [Ansible](https://docs.ansible.com/), [Homebrew](https://brew.sh/), [GNU Stow](https://www.gnu.org/software/stow/), and a zero-dependency Python CLI + `curses` TUI (`./groundhog`). It sets up a Nushell-first terminal (Ghostty, tmux, Neovim, Catppuccin Mocha), `uv`, `mise`, `npm`, and `bun` with 7-day supply-chain cooldowns, post-quantum-first SSH with [Secretive](https://github.com/maxgoedjen/secretive), root-owned `sudo` PAM staging, sensible macOS defaults, VS Code settings and extensions, and hardened OrbStack settings.
 
 The twist is the **`custom/` overlay**. Everything personal (paid apps, Mac App Store installs, homelab SSH hosts, cloud profiles, YubiKey or fingerprint-key plumbing, and your Dock) lives in your own separate private Git repo cloned into `custom/`. Groundhog ignores `custom/`, so you can pull updates from upstream forever without fighting merge conflicts in your Brewfile or worrying about accidentally pushing private config to a public repo.
 
@@ -58,7 +58,7 @@ bash ansible/bootstrap.sh
 bash ansible/bootstrap.sh --custom-repo git@github.com:YOUR_USERNAME/groundhog-private.git
 ```
 
-`bootstrap.sh` installs Xcode Command Line Tools, Homebrew (from a pinned installer commit), GNU Stow, Ansible, and pinned Galaxy collections, then hands off to `./groundhog ansible`. Once linked, `groundhog` is also on your `PATH` at `~/.local/bin/groundhog`.
+`bootstrap.sh` installs Xcode Command Line Tools, Homebrew (from a pinned installer commit), GNU Stow, Ansible, and pinned Galaxy collections, then hands off to `./groundhog ansible`. Once linked, `groundhog` is also on your `PATH` at `~/.local/bin/groundhog`, and Ansible writes a guided post-run script at `~/.cache/groundhog/finalise.sh` (mode `0700`) for the remaining manual steps.
 
 To launch the interactive `curses` TUI at any time:
 
@@ -116,7 +116,7 @@ Missing tools **fail** `make verify` by default so you never get a false green (
 
 ## What still needs a human afterwards
 
-macOS deliberately stops scripts from granting privacy permissions, creating Secure Enclave keys, or signing you into accounts. Once `bootstrap.sh` finishes, expect about 10 to 15 minutes of clicking through these:
+macOS deliberately stops scripts from granting privacy permissions, creating Secure Enclave keys, or signing you into accounts. Once `bootstrap.sh` finishes, run `bash ~/.cache/groundhog/finalise.sh` for the guided checklist and expect about 10 to 15 minutes of clicking through these:
 
 1. **Log out and back in** (or reboot) so key repeat, menu bar, Finder, and Dock defaults settle in.
 2. **Privacy & Security permissions**:
@@ -141,17 +141,17 @@ macOS deliberately stops scripts from granting privacy permissions, creating Sec
 4. **OrbStack**: Open `OrbStack.app` once so it finishes initialising its CLI, then run `./groundhog ansible --tags defaults` to lock down LAN/SSH port exposure and backups.
 5. **BetterDisplay**: Open it, activate your licence if you use Pro, and bind your monitor's DDC input to Slot 1 (the shortcut and privacy settings are already applied).
 6. **Optional hardware auth** (only if you enabled `yubikey_enabled` or `immurok_enabled` in `custom/config.yml`):
-   - **YubiKey**: run `pamu2fcfg | save ~/.config/Yubico/u2f_keys`, run `ssh-keygen -K` to load a resident break-glass key, then `./groundhog ansible --tags yubikey`.
+   - **YubiKey**: run `pamu2fcfg | save ~/.config/Yubico/u2f_keys`, run `ssh-keygen -K` to load a resident break-glass key, then `./groundhog ansible --tags yubikey` (stages root-owned `/usr/local/lib/pam/pam_u2f.so` + relocated Homebrew dylibs and `/etc/Yubico/u2f_keys` `0400`).
    - **immurok**: pair and enrol in the app, turn on strong sudo auth in Settings, then `./groundhog ansible --tags sudo`.
 7. **Account sign-ins**: `gh auth login`, Raycast (Cloud Sync or `.rayconfig`), Tailscale, Chrome, and your chosen secrets manager (1Password, Keychain, etc.) for any personal API keys.
 
 ## What is included
 
 - **Terminal & shell**: [Nushell](https://www.nushell.sh/) as the default interactive shell, launched from a lean `zsh` login shell (`~/.local/bin/interactive-shell`) so `PATH`, `mise` shims, `JAVA_HOME`, and `SSH_AUTH_SOCK` work consistently in Ghostty, tmux, and VS Code. `zsh` stays available as a minimal fallback (`DOTFILES_SHELL=zsh`). Includes Ghostty, pinned tmux plugins + `sesh` (`Ctrl-a T` session picker, `Ctrl-a y` or `cplast` to copy the last command's output), `oh-my-posh`, `atuin`, `fzf`, `carapace`, `zoxide`, and `yazi`.
-- **Editors & runtimes**: Neovim (`lazy.nvim`), VS Code (`settings.json`, `keybindings.json`, 24 extensions, and `duti` code/text file associations), `uv` for Python (7-day `exclude-newer` cooldown, `pip` blocked outside virtualenvs), `mise` for Node (7-day `minimum_release_age` cooldown), `npm` (`ignore-scripts=true` + 7-day `min-release-age`), `ruff`, `ty`, `pyright`, `go`, and `bun`.
+- **Editors & runtimes**: Neovim (`lazy.nvim`), VS Code (`settings.json`, `keybindings.json`, 24 extensions, and `duti` code/text file associations), `uv` for Python (7-day `exclude-newer` cooldown, `pip` blocked outside virtualenvs), `mise` for Node (7-day `minimum_release_age` cooldown), `npm` (`ignore-scripts=true` + 7-day `min-release-age`), `bun` (`~/.bunfig.toml`: 7-day `minimumReleaseAge = 604800`), `ruff`, `ty`, `pyright`, and `go`.
 - **Desktop app defaults**: OrbStack (`docker.expose_ports_to_lan=false`, `machines.expose_ports_to_lan=false`, `ssh.expose_port=false`), Shottr (`Cmd+Shift+3/4/5` + OCR, telemetry off), and BetterDisplay (portable DDC shortcut, Sparkle profile info off).
-- **Security**: PQC-first SSH (`mlkem768x25519-sha256`), AEAD-only ciphers, ETM-only MACs, Secretive agent integration, macOS Application Firewall + Stealth Mode, AirPlay Receiver and AirDrop discoverability off, 60-second `sudo` cache, global Git `init.templateDir` Gitleaks hook, and local pre-commit/pre-push secret scanning.
-- **Autonomous agent stack**: hardened baselines for Claude Code, Antigravity, and Codex; repo-scoped 1-hour GitHub App broker (`agent-git` / `agent-gh`) with dedicated signing-only SSH keys; pre-baked offline `groundhog-agent-box` containers (`agent-box -- make verify`, auto-starting OrbStack); and opt-in [`groundhog-agency`](https://github.com/gofastercloud/groundhog-agency) integration (`/spec`, `/next`, `/next-all`, `/retro`, `/handoff`, `agency-install --ship`, `agency-dash`, factory metrics, and a cross-project BM25 knowledge base synced via `custom/agency-kb/`). See [AGENTIC.md](AGENTIC.md).
+- **Security**: PQC-first SSH (`mlkem768x25519-sha256`), AEAD-only ciphers, ETM-only MACs, Secretive agent integration, root-owned PAM staging under `/usr/local/lib/pam/` (with UID 0 & non-writable checks in `check_pam_modules.yml`), macOS Application Firewall + Stealth Mode, AirPlay Receiver and AirDrop discoverability off, 60-second `sudo` cache, private `~/.cache/groundhog/finalise.sh` (`0700`), global Git `init.templateDir` Gitleaks hook, and local pre-commit/pre-push secret scanning.
+- **Autonomous agent stack**: hardened baselines for Claude Code, Antigravity, and Codex (linking skills into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`); repo-scoped 1-hour GitHub App broker (`agent-git` / `agent-gh`) with dedicated signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`); pre-baked offline `groundhog-agent-box` containers (`agent-box -- make verify`, `--user 1000:1000`, `.git:ro`, sensitive-dir mount guards, auto-starting OrbStack); and opt-in [`groundhog-agency`](https://github.com/gofastercloud/groundhog-agency) integration (all 9 skills `/spec`, `/next`, `/next-all`, `/full-auto`, `/architect`, `/frontend-design`, `/research`, `/retro`, `/handoff`, the 4 wrappers `agency-{install,dash,report,kb}`, and a cross-project BM25 knowledge base synced via `custom/agency-kb/`). See [AGENTIC.md](AGENTIC.md).
 
 ### Optional feature flags
 
@@ -161,12 +161,12 @@ Off by default in `ansible/vars/default.config.yml`; turn on what you use in `cu
 |------|---------|--------------|
 | `remote_login_enabled` | `false` | Enables macOS Remote Login with `/etc/ssh/sshd_config.d/050-hardening.conf` (loads ahead of Apple's `100-macos.conf` so PQC KEX wins) |
 | `mosh_enabled` | `true` | Allows Homebrew `mosh-server` through the firewall when `remote_login_enabled` is on |
-| `claude_code_enabled` | `false` | Merges Seatbelt sandboxing, widened secret-path & force-push deny rules, and a `ruff` hook into `~/.claude/settings.json` |
-| `antigravity_enabled` | `false` | Templates `~/.gemini/antigravity-cli/settings.json` with `trustedWorkspaces` |
-| `codex_enabled` | `false` | Scaffolds hardened `~/.codex/config.toml` (`workspace-write` sandbox, `network_access = false`, `core` env filtering) and links the Groundhog skill |
-| `agent_git_enabled` | `false` | Configures `~/.config/groundhog/agent-git.json`, installs `agent-git`/`agent-gh` 1-hour single-repo GitHub App wrappers, and links `skills/agent-git` |
-| `agency_enabled` | `false` | Links vendor-agnostic `groundhog-agency` skills (`spec`, `next`, `next-all`, `retro`, `handoff`) into Claude Code, Antigravity, and Codex, installs `agency-{install,dash,report,kb}` wrappers, and symlinks `~/.agency-kb` into `custom/agency-kb/` |
-| `yubikey_enabled` | `false` | Enables the `yubikey` role and `pam_u2f` sudo auth (once `~/.config/Yubico/u2f_keys` exists) |
+| `claude_code_enabled` | `false` | Merges Seatbelt sandboxing (`sandbox.filesystem.denyRead`), widened secret-path (including `~/.config/groundhog/**`) & force-push deny rules, and a `ruff` hook into `~/.claude/settings.json`, and links `skills/groundhog` into `~/.claude/skills` |
+| `antigravity_enabled` | `false` | Templates `~/.gemini/antigravity-cli/settings.json` with `trustedWorkspaces` and links `skills/groundhog` into `~/.gemini/antigravity/skills` and `~/.gemini/config/skills` |
+| `codex_enabled` | `false` | Scaffolds hardened `~/.codex/config.toml` (`workspace-write` sandbox, `network_access = false`, `core` env filtering) and links `skills/groundhog` into `~/.codex/skills` |
+| `agent_git_enabled` | `false` | Configures `~/.config/groundhog/agent-git.json`, installs `agent-git`/`agent-gh` 1-hour single-repo GitHub App wrappers, and links `skills/agent-git` into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills` |
+| `agency_enabled` | `false` | Links all 9 `groundhog-agency` skills (`spec`, `next`, `next-all`, `full-auto`, `architect`, `frontend-design`, `research`, `retro`, `handoff`) into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`, installs `agency-{install,dash,report,kb}` wrappers, and symlinks `~/.agency-kb` into `custom/agency-kb/` |
+| `yubikey_enabled` | `false` | Enables the `yubikey` role and stages root-owned `/usr/local/lib/pam/pam_u2f.so` (+ relocated dylibs) and `/etc/Yubico/u2f_keys` (`0400`) once `~/.config/Yubico/u2f_keys` exists |
 | `immurok_enabled` | `false` | Enables the `immurok` role (keeps its SSH agent and Quick Fill off) and `pam_immurok` sudo auth |
 
 ## Everyday commands
@@ -202,6 +202,7 @@ make vm-test                # Headless end-to-end repeatability test in a dispos
   - `uv`: `uv sync --exclude-newer false`
   - `mise`: `MISE_MINIMUM_RELEASE_AGE=0s mise install`
   - `npm`: `npm install --min-release-age=0`
+  - `bun`: `bun install --minimum-release-age=0`
 
 ## Standing on good shoulders
 
