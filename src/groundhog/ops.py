@@ -63,6 +63,8 @@ class StatusSummary:
     warnings: list[str] = field(default_factory=list)
 
 
+SUDO_BIN = "/usr/bin/sudo"
+
 STATIC_TARGETS: dict[str, tuple[str, ...]] = {
     "zsh": (".zshrc", ".zprofile"),
     "git": (".gitconfig", ".config/git/template/hooks/pre-commit"),
@@ -97,19 +99,16 @@ def is_managed_link(paths: GroundhogPaths, link_path: Path) -> bool:
     """Return True if `link_path` (or a folded Stow parent symlink) resolves into `repo_dir`."""
     repo_resolved = paths.repo_dir.resolve()
     if link_path.is_symlink():
-        raw_target = os.readlink(link_path)
-        repo_str = str(paths.repo_dir)
-        if raw_target.startswith(repo_str) or raw_target.startswith(str(repo_resolved)):
-            return True
         try:
+            raw_target = Path(os.readlink(link_path))
             resolved = (link_path.parent / raw_target).resolve()
             return resolved.is_relative_to(repo_resolved)
-        except OSError:
+        except (OSError, RuntimeError):
             return False
     if link_path.exists() and _has_symlink_ancestor(link_path, paths.home_dir):
         try:
             return link_path.resolve().is_relative_to(repo_resolved)
-        except OSError:
+        except (OSError, RuntimeError):
             return False
     return False
 
@@ -447,6 +446,7 @@ def cmd_link(
         return 1
 
     paths.backup_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(paths.backup_dir, 0o700)
     print(f"{s.blue}Stowing config packages...{s.nc}\n", file=out)
     for pkg in STOW_PACKAGES:
         pkg_dir = paths.repo_dir / pkg
@@ -857,7 +857,7 @@ def cmd_ansible(
     # Headless VMs / CI runners with NOPASSWD sudo (or a pre-existing global ticket)
     # already satisfy setsid-detached Ansible workers; skip sudoers staging and `sudo -v`.
     detached_sudo = subprocess.run(
-        ["sudo", "-n", "true"],
+        [SUDO_BIN, "-n", "true"],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -879,18 +879,46 @@ def cmd_ansible(
 
     stop_event = threading.Event()
     sudoers_installed = False
+    keepalive_thread: threading.Thread | None = None
+    cleaned_up = False
 
     def cleanup() -> None:
+        nonlocal cleaned_up
+        if cleaned_up:
+            return
+        cleaned_up = True
         stop_event.set()
+        if keepalive_thread is not None:
+            keepalive_thread.join(timeout=2)
         if sudoers_installed and ANSIBLE_SUDOERS_TMP.exists():
-            subprocess.run(
-                ["sudo", "-n", "rm", "-f", str(ANSIBLE_SUDOERS_TMP)],
+            rm_res = subprocess.run(
+                [SUDO_BIN, "-n", "rm", "-f", str(ANSIBLE_SUDOERS_TMP)],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 check=False,
             )
+            if rm_res.returncode != 0 or ANSIBLE_SUDOERS_TMP.exists():
+                if sys.stdin.isatty():
+                    print(
+                        f"{s.yellow}WARNING: Non-interactive removal of {ANSIBLE_SUDOERS_TMP}"
+                        f" failed; retrying interactively...{s.nc}",
+                        file=err,
+                        flush=True,
+                    )
+                    subprocess.run(
+                        [SUDO_BIN, "rm", "-f", str(ANSIBLE_SUDOERS_TMP)],
+                        check=False,
+                    )
+                if ANSIBLE_SUDOERS_TMP.exists():
+                    print(
+                        f"{s.red}WARNING: Failed to remove temporary sudoers drop-in"
+                        f" {ANSIBLE_SUDOERS_TMP} (Defaults timestamp_type=global remains active!)."
+                        f" Remove it manually with: {SUDO_BIN} rm -f {ANSIBLE_SUDOERS_TMP}{s.nc}",
+                        file=err,
+                        flush=True,
+                    )
         subprocess.run(
-            ["sudo", "-k"],
+            [SUDO_BIN, "-k"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             check=False,
@@ -922,7 +950,7 @@ def cmd_ansible(
             "trap - EXIT"
         )
         subprocess.run(
-            ["sudo", "sh", "-c", setup_script, "_", str(ANSIBLE_SUDOERS_TMP)],
+            [SUDO_BIN, "sh", "-c", setup_script, "_", str(ANSIBLE_SUDOERS_TMP)],
             check=True,
         )
         sudoers_installed = True
@@ -933,12 +961,12 @@ def cmd_ansible(
             file=out,
             flush=True,
         )
-        subprocess.run(["sudo", "-v"], check=True)
+        subprocess.run([SUDO_BIN, "-v"], check=True)
 
         def _keepalive() -> None:
             while not stop_event.wait(30):
                 res = subprocess.run(
-                    ["sudo", "-n", "-v"],
+                    [SUDO_BIN, "-n", "-v"],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     check=False,
@@ -948,6 +976,7 @@ def cmd_ansible(
 
         thread = threading.Thread(target=_keepalive, daemon=True)
         thread.start()
+        keepalive_thread = thread
 
         proc = subprocess.run(
             ["ansible-playbook", str(paths.ansible_playbook), *args],
