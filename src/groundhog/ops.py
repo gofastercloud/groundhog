@@ -67,7 +67,7 @@ class StatusSummary:
 SUDO_BIN = "/usr/bin/sudo"
 
 STATIC_TARGETS: dict[str, tuple[str, ...]] = {
-    "zsh": (".zshrc", ".zprofile"),
+    "zsh": (".zshenv", ".zshrc", ".zprofile"),
     "git": (".gitconfig", ".config/git/template/hooks/pre-commit"),
     "tmux": (".tmux.conf", ".tmux.mobile.conf"),
     "nvim": (".config/nvim",),
