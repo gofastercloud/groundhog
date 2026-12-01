@@ -27,7 +27,7 @@
 
 - name: Disable Remote Login (SSH)
   ansible.builtin.command:
-    cmd: systemsetup -setremotelogin off
+    cmd: systemsetup -f -setremotelogin off
   become: true
   register: macos_defaults_remote_login_off
   changed_when: true

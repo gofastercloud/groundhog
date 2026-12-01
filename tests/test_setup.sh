@@ -299,6 +299,7 @@ SSHD_HARDENING_TEMPLATE="$ROOT/ansible/roles/macos_defaults/templates/sshd-harde
 assert_contains "$REMOTE_LOGIN_ROLE" 'src: sshd-hardening.conf.j2'
 assert_contains "$REMOTE_LOGIN_ROLE" 'dest: /etc/ssh/sshd_config.d/050-hardening.conf'
 assert_contains "$REMOTE_LOGIN_ROLE" 'cmd: /usr/sbin/sshd -t'
+assert_contains "$REMOTE_LOGIN_ROLE" 'cmd: systemsetup -f -setremotelogin off'
 assert_contains "$SSHD_HARDENING_TEMPLATE" 'KexAlgorithms mlkem768x25519-sha256,'
 assert_contains "$SSHD_HARDENING_TEMPLATE" 'AuthenticationMethods publickey'
 assert_contains "$ROOT/ssh/.ssh/config" 'IdentityAgent ~/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh'
