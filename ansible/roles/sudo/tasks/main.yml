@@ -230,11 +230,30 @@
     validate: "/usr/bin/awk '!/^(#|[[:space:]]*$)/ && !/^auth[[:space:]]+(optional|sufficient)[[:space:]]/ { exit 1 }' %s"
   become: true
 
+# The immurok pkg postinstall also puts pam_immurok first in
+# /etc/pam.d/authorization (admin password dialogs). Keep that line exactly
+# when immurok is enabled and installed, and remove it otherwise: a line that
+# points at a missing module breaks every authorization dialog.
+- name: Manage pam_immurok in /etc/pam.d/authorization
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/authorization
+    regexp: '^auth\s+sufficient\s+/usr/local/lib/pam/pam_immurok\.so\s*$'
+    line: "auth       sufficient     /usr/local/lib/pam/pam_immurok.so"
+    insertbefore: BOF
+    firstmatch: true
+    state: "{{ sudo_immurok_present | ternary('present', 'absent') }}"
+    owner: root
+    group: wheel
+    mode: "0444"
+    backup: true
+  become: true
+
 - name: Warn when immurok sudo runs without its strong-auth key
   ansible.builtin.debug:
     msg: >-
-      pam_immurok is in sudo_local but /etc/immurok/pam/{{ ansible_facts['user_uid'] }}.key
-      is missing, so sudo trusts a bare "OK" on ~/.immurok/pam.sock. Turn on strong
+      pam_immurok is in sudo_local and authorization but
+      /etc/immurok/pam/{{ ansible_facts['user_uid'] }}.key is missing, so sudo and
+      admin dialogs trust a bare "OK" on ~/.immurok/pam.sock. Turn on strong
       sudo authentication in the immurok app (Settings), then re-run this role.
   when: sudo_immurok_present and not sudo_immurok_strong
 

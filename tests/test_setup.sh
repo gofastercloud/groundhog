@@ -249,6 +249,13 @@ assert_contains "$SUDO_ROLE" 'path: /usr/local/lib/pam'
 assert_contains "$SUDO_ROLE" 'dest: /usr/local/lib/pam/pam_reattach.so'
 assert_contains "$SUDO_ROLE" 'dest: /etc/Yubico/u2f_keys'
 assert_contains "$SUDO_ROLE" 'register: sudo_yubico_dir'
+assert_contains "$SUDO_ROLE" 'path: /etc/pam.d/authorization'
+assert_contains "$SUDO_ROLE" "state: \"{{ sudo_immurok_present | ternary('present', 'absent') }}\""
+IMMUROK_ROLE="$ROOT/ansible/roles/immurok/tasks/main.yml"
+assert_contains "$IMMUROK_ROLE" '{key: immurok.sshAgentEnabled, value: false}'
+assert_contains "$IMMUROK_ROLE" '{key: immurok.quickFillEnabled, value: false}'
+assert_contains "$IMMUROK_ROLE" '{key: immurok.passwordsFillEnabled, value: true}'
+assert_contains "$IMMUROK_ROLE" '{key: immurok.authorizationEnabled, value: true}'
 assert_contains "$SUDO_ROLE" 'when: sudo_yubikey_active and not (ansible_check_mode and sudo_yubico_dir is changed)'
 assert_contains "$SUDO_ROLE" 'install_name_tool'
 assert_contains "$SUDO_ROLE" 'codesign -s - --force'
