@@ -69,6 +69,8 @@ README="$ROOT/README.md"
 
 # Core Brewfile checks (public defaults stay clean of personal/hardware/MAS bloat).
 assert_manifest_entry "$BREWFILE" brew shellcheck
+assert_manifest_entry "$BREWFILE" brew oh-my-posh
+assert_not_contains "$BREWFILE" 'jandedobbeleer/oh-my-posh'
 assert_manifest_entry "$BREWFILE" brew ansible-lint
 assert_manifest_entry "$BREWFILE" brew yamllint
 assert_manifest_entry "$BREWFILE" brew mise
