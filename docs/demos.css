@@ -1,0 +1,129 @@
+/* Groundhog CLI Demo Module — consumes design tokens from style.css */
+.demo-shell {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.demo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.demo-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.demo-tab {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0.35rem 0.72rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.demo-tab:hover {
+  color: var(--text);
+}
+
+.demo-tab.active {
+  background: var(--bg);
+  color: var(--accent);
+  border-color: rgba(148, 226, 213, 0.42);
+}
+
+.demo-controls {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.demo-ctrl {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.32rem 0.68rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.demo-ctrl:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.demo-body {
+  padding: 1.25rem;
+  min-height: 310px;
+  max-height: 410px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  line-height: 1.58;
+  background: var(--bg);
+}
+
+.t-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 0.22rem;
+}
+
+.t-prompt { color: var(--accent); font-weight: 600; }
+.t-cmd { color: var(--text); }
+.t-muted { color: var(--muted); }
+.t-info { color: var(--subtext1, #bac2de); }
+.t-teal { color: var(--accent); }
+.t-ok { color: var(--green); }
+.t-peach { color: var(--peach); }
+
+.t-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 1.05em;
+  background: var(--accent);
+  vertical-align: text-bottom;
+  margin-left: 2px;
+  animation: demo-blink 1s steps(1) infinite;
+}
+
+@keyframes demo-blink {
+  50% { opacity: 0; }
+}
+
+.demo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.demo-hint {
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-cursor {
+    animation: none;
+  }
+}

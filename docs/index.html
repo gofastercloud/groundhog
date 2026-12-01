@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-AU">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>groundhog — Wake up on a brand-new Mac with the exact same desk</title>
   <meta name="description" content="Opinionated, security-first macOS workstation automation built on Ansible, Homebrew, GNU Stow, Nushell, PQC SSH, and a clean private overlay for agentic developers.">
   <meta property="og:title" content="groundhog — macOS Workstation Automation">
-  <meta property="og:description" content="Ansible, Homebrew, GNU Stow, PQC SSH, Secretive, and a clean private custom/ overlay for security-conscious agentic developers.">
+  <meta property="og:description" content="Ansible, Homebrew, GNU Stow, PQC SSH, Secretive, 4-tier root-owned PAM, and a clean private custom/ overlay for security-conscious agentic developers.">
   <meta property="og:image" content="images/groundhog-logo.jpg">
   <meta name="theme-color" content="#11111b">
   <link rel="icon" type="image/jpeg" href="images/groundhog-logo.jpg">
@@ -14,6 +14,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="demos.css">
+  <link rel="stylesheet" href="infographic.css">
   <script type="importmap">
   {
     "imports": {
@@ -35,13 +37,13 @@
         <span class="brand-name">groundhog</span>
       </a>
       <div class="nav-links">
-        <a href="#demo">CLI Demo</a>
-        <a href="#built-for-agents">Agents</a>
+        <a href="#demo">Demos</a>
+        <a href="#agency-infographic">Agency</a>
         <a href="#layers">Overlay</a>
-        <a href="#builder">Config Builder</a>
+        <a href="#builder">Builder</a>
         <a href="#security">Security</a>
         <a href="https://github.com/gofastercloud/groundhog/blob/main/skills/groundhog/SKILL.md" target="_blank" rel="noopener">SKILL.md</a>
-        <a href="https://github.com/gofastercloud/groundhog" class="btn btn-ghost" target="_blank" rel="noopener">GitHub ↗</a>
+        <a href="https://github.com/gofastercloud/groundhog" class="btn btn-ghost nav-cta" target="_blank" rel="noopener">GitHub ↗</a>
       </div>
     </nav>
   </header>
@@ -57,13 +59,13 @@
           </h1>
           <p class="hero-sub">
             A security-first macOS baseline built on Ansible, Homebrew, GNU Stow, Nushell,
-            ML-KEM-768 PQC SSH, Secretive, and root-owned PAM staging. Clean public defaults in
+            ML-KEM-768 PQC SSH, Secretive, and 4-tier root-owned PAM. Clean public defaults in
             <code>groundhog</code>; everything personal in your git-ignored <code>custom/</code> overlay.
           </p>
           <div class="hero-cta">
             <a href="#demo" class="btn btn-primary">Watch the Bootstrap</a>
             <a href="#builder" class="btn btn-secondary">Build Your Overlay</a>
-            <a href="https://github.com/gofastercloud/groundhog" class="btn btn-ghost" target="_blank" rel="noopener">View Source</a>
+            <a href="#agency-infographic" class="btn btn-ghost">Explore Agency</a>
           </div>
           <div class="install-bar">
             <span class="prompt-chevron" aria-hidden="true">&gt;</span>
@@ -79,104 +81,52 @@
           </figcaption>
         </figure>
       </div>
+
+      <div class="container">
+        <dl class="hero-ledger" aria-label="Baseline verification metrics">
+          <div class="ledger-item">
+            <dt>Verified locally</dt>
+            <dd><strong>185+</strong> pytest · <strong>246+</strong> shell checks</dd>
+          </div>
+          <div class="ledger-item">
+            <dt>Opt-in roles</dt>
+            <dd><strong>9</strong> feature flags · off by default</dd>
+          </div>
+          <div class="ledger-item">
+            <dt>Supply chain</dt>
+            <dd><strong>4×</strong> 7-day cooldowns (<code>uv</code>, <code>mise</code>, <code>npm</code>, <code>bun</code>)</dd>
+          </div>
+          <div class="ledger-item">
+            <dt>Private keys on disk</dt>
+            <dd><strong>0</strong> · Secure Enclave + 1h broker</dd>
+          </div>
+        </dl>
+      </div>
     </section>
 
-    <!-- Animated CLI Demo -->
-    <section id="demo" class="section container">
+    <!-- Modular Animated CLI Demos -->
+    <section id="demo" class="section container reveal">
       <div class="section-head">
         <h2>From bare metal to hardened desk</h2>
-        <p>Inspect how Groundhog bootstraps a fresh Mac, spins up isolated parallel agent worktrees, runs offline containers, and negotiates post-quantum SSH.</p>
+        <p>Step through how Groundhog bootstraps a fresh Mac, launches isolated parallel agent worktrees with <code>gwt</code> + <code>sesh</code>, runs offline <code>agent-box</code> verification, and negotiates post-quantum SSH.</p>
       </div>
-
-      <div class="terminal-shell">
-        <div class="terminal-bar">
-          <div class="terminal-tabs" role="tablist" aria-label="CLI walkthrough scenes">
-            <button class="term-tab active" type="button" role="tab" aria-selected="true" data-scene="bootstrap">1. Bootstrap</button>
-            <button class="term-tab" type="button" role="tab" aria-selected="false" data-scene="agentic">2. Parallel Agents</button>
-            <button class="term-tab" type="button" role="tab" aria-selected="false" data-scene="pqc">3. PQC SSH</button>
-            <button class="term-tab" type="button" role="tab" aria-selected="false" data-scene="install-app">4. Agent Skill</button>
-            <button class="term-tab" type="button" role="tab" aria-selected="false" data-scene="agency">5. Agency</button>
-            <button class="term-tab" type="button" role="tab" aria-selected="false" data-scene="adopt">6. Adopt Mac</button>
-          </div>
-          <div class="terminal-controls">
-            <button id="speed-btn" class="ctrl-btn" type="button" title="Toggle playback speed">1x</button>
-            <button id="replay-btn" class="ctrl-btn" type="button" title="Replay animation">Replay</button>
-          </div>
-        </div>
-        <div class="terminal-body" id="terminal-output" aria-live="polite"></div>
-        <div class="terminal-footer">
-          <span class="term-hint" id="term-caption">Ghostty · Nushell · oh-my-posh · Catppuccin Mocha</span>
-          <button class="copy-btn" type="button" id="copy-scene-cmd">Copy commands</button>
-        </div>
-      </div>
+      <div id="demo-root"></div>
     </section>
 
-    <!-- Built for Agents -->
-    <section id="built-for-agents" class="section container">
+    <!-- Modular Groundhog Agency Infographic -->
+    <section id="agency-infographic" class="section container reveal">
       <div class="section-head">
-        <h2>Built for autonomous agents, with hard rails</h2>
-        <p>Groundhog ships <code>skills/groundhog/SKILL.md</code>, <code>AGENTS.md</code>, the <code>./groundhog</code> CLI, and strict verification gates so Claude Code, Antigravity, and Codex evolve your Mac declaratively without touching personal secrets.</p>
+        <h2>Autonomous delivery, with hard rails</h2>
+        <p>Pair Groundhog with <code>groundhog-agency</code> across Claude Code, Antigravity, and Codex: 3 canonical skill paths, 5 Groundhog-installed agency wrappers plus the portable <code>.agents/ops.py</code> fallback, and strict verification before anything merges.</p>
       </div>
-
-      <div class="agent-grid">
-        <div class="agent-flow">
-          <div class="agent-prompt">
-            <span class="mono-label">PROMPT</span>
-            <p>“Install Linear and <code>watchexec</code>, pin Linear to my Dock, and verify everything.”</p>
-          </div>
-
-          <ol class="spec-list">
-            <li>
-              <span class="mono-index">01 · SKILL</span>
-              <span>Agent reads <code>skills/groundhog/SKILL.md</code> and checks the public-vs-private split.</span>
-            </li>
-            <li>
-              <span class="mono-index">02 · ROUTE</span>
-              <span>Places personal <code>cask "linear-linear"</code> and Dock layout in private <code>custom/</code>; places universal CLI <code>brew "watchexec"</code> in public <code>homebrew/.Brewfile</code>.</span>
-            </li>
-            <li>
-              <span class="mono-index">03 · APPLY</span>
-              <span>Dry-runs with <code>./groundhog check --tags "homebrew,dock"</code>, then applies via <code>./groundhog ansible --tags "homebrew,dock"</code>.</span>
-            </li>
-            <li>
-              <span class="mono-index">04 · VERIFY</span>
-              <span>Runs strict <code>make verify</code> &amp; <code>./groundhog verify-custom</code> — zero regressions, zero <code>/Users/</code> leaks, signed agent commits only.</span>
-            </li>
-          </ol>
-
-          <div class="agent-actions">
-            <a href="#demo" class="btn btn-secondary" id="watch-agent-install">Watch in Terminal ↑</a>
-            <a href="https://github.com/gofastercloud/groundhog/blob/main/skills/groundhog/SKILL.md" class="btn btn-ghost" target="_blank" rel="noopener">Read SKILL.md ↗</a>
-          </div>
-        </div>
-
-        <div class="agent-specs">
-          <div class="spec-item">
-            <h3>3 Canonical Skill Paths</h3>
-            <p>Roles link skills cleanly into <code>~/.claude/skills</code>, <code>~/.gemini/config/skills</code>, and <code>~/.agents/skills</code>, while removing legacy duplicate links in retired paths.</p>
-          </div>
-          <div class="spec-item">
-            <h3>Scoped Broker &amp; Agency Harness</h3>
-            <p><code>agent-git</code> / <code>agent-gh</code> mint 1-hour single-repo GitHub App tokens. <code>agency_enabled</code> installs <code>agency-*</code> copies across all 3 tools plus <code>agency-{install,dash,gtq,report,kb}</code> and read-only <code>researcher</code>.</p>
-          </div>
-          <div class="spec-item">
-            <h3>Strict Local Gates</h3>
-            <p><code>make verify</code> fails on missing linters, runs 184+ behavioural <code>pytest</code> cases, validates Nushell/tmux/Ghostty/Neovim configs, runs production <code>ansible-lint</code>, and Gitleaks scans staged and pushed commits.</p>
-          </div>
-          <div class="install-bar">
-            <span class="prompt-chevron" aria-hidden="true">&gt;</span>
-            <code id="skill-cmd">ln -sfn ~/groundhog/skills/groundhog ~/.agents/skills/groundhog</code>
-            <button class="copy-btn" type="button" data-copy-target="skill-cmd" aria-label="Copy skill symlink command">Copy</button>
-          </div>
-        </div>
-      </div>
+      <div id="agency-infographic-root"></div>
     </section>
 
-    <!-- Overlay Architecture -->
-    <section id="layers" class="section container">
+    <!-- Overlay Architecture Explorer -->
+    <section id="layers" class="section container reveal">
       <div class="section-head">
         <h2>Keep secrets private, pull upstream forever</h2>
-        <p>Select a layer to inspect how Groundhog separates shared macOS defaults from your private <code>custom/</code> repository and machine-local overrides.</p>
+        <p>Select a layer to inspect how Groundhog separates shared macOS defaults from your private <code>custom/</code> repository and untracked single-Mac overrides.</p>
       </div>
 
       <div class="layers-grid">
@@ -185,14 +135,14 @@
             <span class="mono-index">01</span>
             <span>
               <strong>Public Core (<code>groundhog</code>)</strong>
-              <span class="layer-sub">Hardware-agnostic shell, PQC SSH, macOS defaults, OrbStack hardening, VS Code, and CLI.</span>
+              <span class="layer-sub">Hardware-agnostic shell, PQC SSH, macOS defaults, OrbStack hardening, VS Code, and stdlib CLI.</span>
             </span>
           </button>
           <button class="layer-tab" type="button" role="tab" aria-selected="false" data-layer="custom">
             <span class="mono-index">02</span>
             <span>
               <strong>Private Overlay (<code>custom/</code>)</strong>
-              <span class="layer-sub">Separate private Git repo — feature flags, personal Brewfile, SSH hosts, Dock, and synced KB.</span>
+              <span class="layer-sub">Separate private Git repo — 9 opt-in flags, personal Brewfile, SSH hosts, Dock, and synced KB.</span>
             </span>
           </button>
           <button class="layer-tab" type="button" role="tab" aria-selected="false" data-layer="local">
@@ -208,11 +158,11 @@
       </div>
     </section>
 
-    <!-- Interactive Overlay Builder -->
-    <section id="builder" class="section container">
+    <!-- Interactive custom/config.yml Builder -->
+    <section id="builder" class="section container reveal">
       <div class="section-head">
         <h2>Craft your <code>custom/config.yml</code></h2>
-        <p>Every optional agent, hardware-auth, and remote-access role defaults to <code>false</code> in the public repository. Toggle only what this workstation needs.</p>
+        <p>All 9 optional agent, hardware-auth, and remote-access flags stay opt-in so public defaults remain minimal. Toggle only what this Mac needs.</p>
       </div>
 
       <div class="builder-grid">
@@ -247,7 +197,7 @@
           <label class="toggle-row">
             <span>
               <strong>Scoped GitHub App Broker</strong>
-              <span class="toggle-desc"><code>agent_git_enabled</code> — 1-hour single-repo <code>agent-git</code>/<code>agent-gh</code> tokens &amp; signing-only SSH key</span>
+              <span class="toggle-desc"><code>agent_git_enabled</code> — 1-hour single-repo <code>agent-git</code>/<code>agent-gh</code> tokens, signing-only key &amp; repo policies</span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="agent_git_enabled" checked>
             <span class="switch" aria-hidden="true"></span>
@@ -256,7 +206,7 @@
           <label class="toggle-row">
             <span>
               <strong>Groundhog Agency Harness</strong>
-              <span class="toggle-desc"><code>agency_enabled</code> — <code>install.py --link-skills</code> (<code>agency-*</code> across 3 dirs), <code>agency-gtq</code>, <code>researcher</code> &amp; <code>~/.agency-kb</code></span>
+              <span class="toggle-desc"><code>agency_enabled</code> — 3 canonical skill paths, 5 wrappers (<code>agency-{install,dash,gtq,report,kb}</code>) + <code>.agents/ops.py</code> fallback</span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="agency_enabled" checked>
             <span class="switch" aria-hidden="true"></span>
@@ -264,10 +214,19 @@
 
           <label class="toggle-row">
             <span>
-              <strong>Inbound PQC SSH &amp; Mosh</strong>
-              <span class="toggle-desc"><code>remote_login_enabled</code> — Deploys <code>050-hardening.conf</code> ahead of Apple defaults</span>
+              <strong>Inbound PQC SSH</strong>
+              <span class="toggle-desc"><code>remote_login_enabled</code> — Deploys <code>050-hardening.conf</code> ahead of Apple defaults with ML-KEM-768 KEX</span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="remote_login_enabled">
+            <span class="switch" aria-hidden="true"></span>
+          </label>
+
+          <label class="toggle-row toggle-subrow" id="mosh-row">
+            <span>
+              <strong>Mosh Roaming UDP Shell</strong>
+              <span class="toggle-desc"><code>mosh_enabled</code> — Pairs with <code>remote_login_enabled</code> for resilient roaming terminal sessions</span>
+            </span>
+            <input type="checkbox" class="flag-toggle" data-flag="mosh_enabled" checked>
             <span class="switch" aria-hidden="true"></span>
           </label>
 
@@ -283,7 +242,7 @@
           <label class="toggle-row">
             <span>
               <strong>Immurok Fingerprint Key</strong>
-              <span class="toggle-desc"><code>immurok_enabled</code> — Pins fill/auth defaults and gates <code>sudo_local</code> + <code>/etc/pam.d/authorization</code> on strong-key auth</span>
+              <span class="toggle-desc"><code>immurok_enabled</code> — Pins fill/auth defaults and gates <code>sudo_local</code> + <code>/etc/pam.d/authorization</code> on strong-key proof</span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="immurok_enabled">
             <span class="switch" aria-hidden="true"></span>
@@ -305,7 +264,7 @@
     </section>
 
     <!-- Defence in Depth Matrix -->
-    <section id="security" class="section container">
+    <section id="security" class="section container reveal">
       <div class="section-head">
         <h2>Defence in depth without slowing you down</h2>
         <p>Software deny lists alone are polite suggestions. Groundhog layers OS, hardware, container, PAM, and supply-chain walls underneath everyday work.</p>
@@ -339,7 +298,7 @@
         <article class="matrix-cell">
           <span class="mono-index">05 · GITHUB BROKER</span>
           <h3><code>agent-git</code> &amp; <code>agent-gh</code></h3>
-          <p>Dedicated signing-only key + 1-hour single-repo GitHub App tokens with blocked Git global overrides, push flag allowlists, and local + server-side <code>human-review</code> merge guards alongside bare <code>agency-gtq</code>.</p>
+          <p>Dedicated signing-only key + 1-hour single-repo GitHub App tokens with blocked Git global overrides, push flag allowlists, and local + server-side <code>human-review</code> merge guards alongside <code>agency-gtq</code>.</p>
         </article>
 
         <article class="matrix-cell">
@@ -355,7 +314,7 @@
       <div class="container cta-inner">
         <div>
           <h2>Ready for your own Groundhog Day?</h2>
-          <p>Clone it, run <code>./groundhog init-custom</code>, and test repeatability in a headless macOS VM with <code>make vm-test</code>.</p>
+          <p>Clone it, run <code>./groundhog init-custom</code>, verify with 185+ pytest &amp; 246+ shell checks, and test repeatability in a headless macOS VM with <code>make vm-test</code>.</p>
         </div>
         <div class="hero-cta">
           <a href="https://github.com/gofastercloud/groundhog" class="btn btn-primary" target="_blank" rel="noopener">Get Groundhog on GitHub</a>
