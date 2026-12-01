@@ -5,6 +5,7 @@ from __future__ import annotations
 import difflib
 import filecmp
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -111,6 +112,34 @@ def is_managed_link(paths: GroundhogPaths, link_path: Path) -> bool:
         except (OSError, RuntimeError):
             return False
     return False
+
+
+_TMUX_PLUGIN_RE = re.compile(r"^\s*set(?:-option)?\s+-g\s+@plugin\s+(?:(['\"])([^'\"]+)\1|(\S+))")
+_SHA40_RE = re.compile(r"[0-9a-fA-F]{40}")
+
+
+def _parse_pinned_tmux_plugins(tmux_conf: Path) -> list[tuple[str, str, str]]:
+    """Return `(plugin_name, repo_url, commit)` for 40-char SHA-pinned TPM plugins."""
+    if not tmux_conf.is_file():
+        return []
+    plugins: list[tuple[str, str, str]] = []
+    for line in tmux_conf.read_text(encoding="utf-8").splitlines():
+        match = _TMUX_PLUGIN_RE.match(line)
+        if not match:
+            continue
+        spec = (match.group(2) or match.group(3) or "").strip()
+        repo_spec, sep, ref = spec.partition("#")
+        if not sep or not _SHA40_RE.fullmatch(ref):
+            continue
+        plugin_name = repo_spec.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
+        if not plugin_name or plugin_name in {".", ".."}:
+            continue
+        if "://" in repo_spec or repo_spec.startswith("git@"):
+            repo_url = repo_spec
+        else:
+            repo_url = f"https://github.com/{repo_spec}"
+        plugins.append((plugin_name, repo_url, ref.lower()))
+    return plugins
 
 
 def ensure_git_checkout(repo_url: str, target_dir: Path, commit: str) -> None:
@@ -530,9 +559,20 @@ def cmd_link(
     if not skip_tmux:
         print(f"\n{s.blue}Setting up tmux plugins...{s.nc}\n", file=out)
         if shutil.which("tmux") and shutil.which("git"):
-            tpm_dir = paths.home_dir / ".tmux" / "plugins" / "tpm"
+            plugins_dir = paths.home_dir / ".tmux" / "plugins"
+            tpm_dir = plugins_dir / "tpm"
             ensure_git_checkout(TPM_REPO, tpm_dir, TPM_COMMIT)
             print(f"  {s.green}✓{s.nc} TPM @ {TPM_COMMIT[:12]}", file=out)
+            # TPM's install_plugins runs `git clone -b <ref>`, which rejects 40-char
+            # commit SHAs; pre-checking them out lets TPM report "Already installed".
+            xdg_tmux_conf = paths.home_dir / ".config" / "tmux" / "tmux.conf"
+            tmux_conf = xdg_tmux_conf if xdg_tmux_conf.is_file() else paths.home_dir / ".tmux.conf"
+            for plugin_name, repo_url, commit in _parse_pinned_tmux_plugins(tmux_conf):
+                target_dir = plugins_dir / plugin_name
+                if target_dir == tpm_dir:
+                    continue
+                ensure_git_checkout(repo_url, target_dir, commit)
+                print(f"  {s.green}✓{s.nc} {plugin_name} @ {commit[:12]}", file=out)
             install_script = tpm_dir / "bin" / "install_plugins"
             proc = subprocess.run(
                 [str(install_script)],
