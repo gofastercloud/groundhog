@@ -19,8 +19,14 @@
     cmd: systemsetup -setremotelogin on
   become: true
   register: macos_defaults_remote_login_on
-  changed_when: true
-  failed_when: "'Full Disk Access' in macos_defaults_remote_login_on.stdout"
+  changed_when: >-
+    macos_defaults_remote_login_on.rc == 0
+    and 'Full Disk Access' not in (macos_defaults_remote_login_on.stdout | default(''))
+    and 'Full Disk Access' not in (macos_defaults_remote_login_on.stderr | default(''))
+  failed_when: >-
+    macos_defaults_remote_login_on.rc != 0
+    and 'Full Disk Access' not in (macos_defaults_remote_login_on.stdout | default(''))
+    and 'Full Disk Access' not in (macos_defaults_remote_login_on.stderr | default(''))
   when:
     - remote_login_enabled | bool
     - "'Remote Login: On' not in macos_defaults_remote_login.stdout"
@@ -30,11 +36,29 @@
     cmd: systemsetup -f -setremotelogin off
   become: true
   register: macos_defaults_remote_login_off
-  changed_when: true
-  failed_when: "'Full Disk Access' in macos_defaults_remote_login_off.stdout"
+  changed_when: >-
+    macos_defaults_remote_login_off.rc == 0
+    and 'Full Disk Access' not in (macos_defaults_remote_login_off.stdout | default(''))
+    and 'Full Disk Access' not in (macos_defaults_remote_login_off.stderr | default(''))
+  failed_when: >-
+    macos_defaults_remote_login_off.rc != 0
+    and 'Full Disk Access' not in (macos_defaults_remote_login_off.stdout | default(''))
+    and 'Full Disk Access' not in (macos_defaults_remote_login_off.stderr | default(''))
   when:
     - not (remote_login_enabled | bool)
     - "'Remote Login: Off' not in macos_defaults_remote_login.stdout"
+
+- name: Warn when Remote Login change requires Full Disk Access
+  ansible.builtin.debug:
+    msg: >-
+      Skipped toggling Remote Login because this terminal lacks macOS Full Disk Access.
+      Grant Full Disk Access (System Settings > Privacy & Security > Full Disk Access)
+      and re-run: ./groundhog ansible --tags defaults
+  when: >-
+    'Full Disk Access' in (macos_defaults_remote_login_on.stdout | default(''))
+    or 'Full Disk Access' in (macos_defaults_remote_login_on.stderr | default(''))
+    or 'Full Disk Access' in (macos_defaults_remote_login_off.stdout | default(''))
+    or 'Full Disk Access' in (macos_defaults_remote_login_off.stderr | default(''))
 
 - name: Allow SSH through application firewall
   ansible.builtin.command:
