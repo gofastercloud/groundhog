@@ -2,6 +2,23 @@
 
 All notable changes to Groundhog are documented here. Tag releases (`git tag -s vX.Y.Z`) to create rollback points before major workstation upgrades.
 
+## [Unreleased]
+
+### Added
+- **Opt-in Codex CLI baseline (`codex_enabled`)**: Scaffolds a hardened `~/.codex/config.toml` (`approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`, `network_access = false`, `inherit = "core"`), links `skills/groundhog` into `~/.agents/skills`, and cleans legacy `~/.codex/skills` links.
+- **Opt-in Immurok hardening (`immurok_enabled`)**: Pins `immurok` defaults (SSH agent and Quick Fill off, password fill and authorisation on) and gates `pam_immurok.so` in `/etc/pam.d/sudo_local` and `/etc/pam.d/authorization` on strong-key authentication (`/etc/immurok/pam/<uid>.key`), dropping dangling or unkeyed entries.
+- **Repo-scoped GitHub App broker (`agent_git_enabled`)**: Adds `./groundhog agent-git`, `~/.local/bin/agent-git` and `~/.local/bin/agent-gh` (1-hour single-repository GitHub App tokens from macOS Keychain + dedicated signing-only SSH key), push/merge guardrails, per-repo `autonomous`/`human-review` policies, and canonical `skills/agent-git` links across Claude Code, Antigravity, and Codex.
+- **Vendor-agnostic agency integration (`agency_enabled`)**: Delegates to `groundhog-agency/install.py --link-skills` for prefixed `agency-*` copies across `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills`, installs the 5 bare CLI wrappers (`agency-install`, `agency-dash`, `agency-gtq`, `agency-report`, `agency-kb`), and symlinks `~/.agency-kb` into `custom/agency-kb/` for cross-Mac BM25 knowledge-base sync.
+- **Pre-baked offline `agent-box` container**: Adds `scripts/agent-box.sh` and `scripts/agent-box/Dockerfile` with OrbStack auto-start, non-root `--user 1000:1000`, `--network=none`, `--read-only`, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--pids-limit 256`, CPU/memory caps, read-only `.git:ro` overlay (refusing symlinked `.git`), and sensitive host-directory mount guards.
+- **Existing-Mac onboarding (`./groundhog adopt` & `./groundhog clean`)**: Safe dry-run audit (`--json` for agents), `--apply` timestamped backup & adoption into `custom/` and `*.local` (skipping files with potential secrets), and `--restore` full rollback.
+- **Headless Tart VM repeatability harness (`make vm-test`)**: Runs end-to-end fresh-Mac bootstrap and verification inside a disposable Tart macOS VM (`scripts/vm_test.sh`).
+- **4th supply-chain cooldown (`bun`)**: Adds `~/.bunfig.toml` (`minimumReleaseAge = 604800`, 7 days) alongside `uv`, `mise`, and `npm`.
+- **GitHub Pages editorial rebuild**: Rebuilt `docs/` with interactive animated demos and a `groundhog-agency` architecture infographic.
+
+### Changed
+- **Root-owned 4-tier PAM staging**: `roles/sudo` now stages `pam_reattach.so` and `pam_u2f.so` (+ relocated, ad-hoc signed Homebrew dylibs) under root-owned `/usr/local/lib/pam/` (`root:wheel`, `0444`) and `/etc/Yubico/u2f_keys` (`0400`), validated by `check_pam_modules.yml` across `/etc/pam.d/{sudo,sudo_local,authorization}`.
+- **Hardened host & script hygiene**: Moved `finalise.sh` out of `/tmp` into `~/.cache/groundhog/finalise.sh` (`0700`), tightened `claude_code` Seatbelt `sandbox.filesystem.denyRead` (including `~/.config/groundhog`), switched `oh-my-posh` to the official `homebrew/core` formula, pre-checked out SHA-pinned TPM plugins, and fixed Bash 3.2 empty-array handling, Ghostty launcher quoting, OrbStack readiness probing, and Remote Login FDA warnings.
+
 ## [0.2.0] - 2026-11-26
 
 ### Added
