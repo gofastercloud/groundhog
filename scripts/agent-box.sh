@@ -258,6 +258,7 @@ DOCKER_ARGS=(
   -e HOME=/home/agent
   -e UV_CACHE_DIR=/tmp/uv-cache
   -e UV_PROJECT_ENVIRONMENT=/tmp/uv-venv
+  -e VIRTUAL_ENV=/tmp/uv-venv
   -e UV_PYTHON_PREFERENCE=only-system
   -v "${MOUNT_DIR}:/workspace"
   -w /workspace

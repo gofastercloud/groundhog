@@ -396,6 +396,9 @@ def test_tmpfs_mounts_allow_non_root_home_and_tmp_exec(tmp_path: Path) -> None:
     assert any(
         m.startswith("/home/agent:") and "uid=1000" in m and "gid=1000" in m for m in tmpfs_mounts
     )
+    env_vars = _flag_values(recorded, "-e")
+    assert "UV_PROJECT_ENVIRONMENT=/tmp/uv-venv" in env_vars
+    assert "VIRTUAL_ENV=/tmp/uv-venv" in env_vars
 
 
 def test_dockerfile_pins_tools_and_keeps_cooldown() -> None:
