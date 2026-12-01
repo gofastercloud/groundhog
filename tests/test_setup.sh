@@ -50,6 +50,7 @@ assert_ssh_option() {
 }
 
 BREWFILE="$ROOT/homebrew/.Brewfile"
+ZSHENV="$ROOT/zsh/.zshenv"
 ZSHRC="$ROOT/zsh/.zshrc"
 GHOSTTY_CONFIG="$ROOT/ghostty/.config/ghostty/config"
 LAUNCHER_TEMPLATE="$ROOT/ansible/roles/dev_tools/templates/ghostty-tmux.j2"
@@ -121,6 +122,10 @@ assert_contains "$ROOT/nushell/Library/Application Support/nushell/autoload/00-a
 assert_not_contains "$ROOT/nushell/Library/Application Support/nushell/autoload/utils.nu" 'def --wrapped with-secrets'
 assert_contains "$ROOT/zsh/.zprofile" 'com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh'
 assert_contains "$ROOT/nushell/Library/Application Support/nushell/env.nu" 'com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh'
+[[ -f "$ZSHENV" ]] || fail "missing zsh/.zshenv"
+assert_contains "$ZSHENV" 'typeset -U path PATH'
+assert_contains "$ZSHENV" '/opt/homebrew/bin'
+assert_not_contains "$ZSHENV" '/Users/'
 
 # Ghostty, VS Code, Lazygit
 assert_contains "$GHOSTTY_CONFIG" 'window-save-state = never'
@@ -328,6 +333,9 @@ assert_contains "$REMOTE_LOGIN_ROLE" 'cmd: systemsetup -f -setremotelogin off'
 assert_contains "$REMOTE_LOGIN_ROLE" 'Warn when Remote Login change requires Full Disk Access'
 assert_contains "$SSHD_HARDENING_TEMPLATE" 'KexAlgorithms mlkem768x25519-sha256,'
 assert_contains "$SSHD_HARDENING_TEMPLATE" 'AuthenticationMethods publickey'
+assert_contains "$SSHD_HARDENING_TEMPLATE" 'AcceptEnv LANG LC_* MOBILE'
+assert_contains "$SSHD_HARDENING_TEMPLATE" 'ClientAliveInterval 30'
+assert_contains "$SSHD_HARDENING_TEMPLATE" 'ClientAliveCountMax 3'
 assert_contains "$ROOT/ssh/.ssh/config" 'IdentityAgent ~/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh'
 assert_contains "$ROOT/ssh/.ssh/config" 'KexAlgorithms mlkem768x25519-sha256,'
 assert_ssh_option "$ROOT/ssh/.ssh/config" github.com forwardagent no
@@ -368,8 +376,25 @@ bash -n "$ROOT/ansible/bootstrap.sh"
 bash -n "$ROOT/scripts/vm_test.sh"
 bash -n "$ROOT/scripts/agent-box.sh"
 bash -n "$ROOT/git/.config/git/template/hooks/pre-commit"
+zsh -n "$ZSHENV"
 zsh -n "$ZSHRC"
 zsh -n "$ROOT/zsh/.zprofile"
+zsh_bin=$(command -v zsh)
+zshenv_home=$(mktemp -d "${TMPDIR:-/tmp}/zshenvcheck.XXXXXX")
+zshenv_quiet=$(env -i HOME="$zshenv_home" ZDOTDIR="$ROOT/zsh" PATH="" LANG=C "$zsh_bin" -c 'true' 2>&1) || {
+    rm -rf "$zshenv_home"
+    fail "non-interactive zsh -c 'true' failed"
+}
+[[ -z "$zshenv_quiet" ]] || {
+    rm -rf "$zshenv_home"
+    fail "zsh/.zshenv emitted output on non-interactive zsh: $zshenv_quiet"
+}
+zshenv_out=$(env -i HOME="$zshenv_home" ZDOTDIR="$ROOT/zsh" PATH="" LANG=C "$zsh_bin" -c 'printf "%s\n%s\n" "$PATH" "$LANG"' 2>&1)
+rm -rf "$zshenv_home"
+zshenv_path=${zshenv_out%%$'\n'*}
+zshenv_lang=${zshenv_out#*$'\n'}
+[[ ":$zshenv_path:" == *":/opt/homebrew/bin:"* ]] || fail "zsh/.zshenv missing /opt/homebrew/bin on PATH: $zshenv_path"
+[[ "$zshenv_lang" == *UTF-8* || "$zshenv_lang" == *utf8* ]] || fail "zsh/.zshenv did not set UTF-8 LANG: $zshenv_lang"
 
 # Nushell checks
 NU_DIR="$ROOT/nushell/Library/Application Support/nushell"

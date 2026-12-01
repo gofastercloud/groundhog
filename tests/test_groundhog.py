@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
+import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -260,6 +262,7 @@ def test_link_status_diff_capture_unlink_in_isolated_home(tmp_path: Path) -> Non
 
     # Create a minimal realistic repo layout with stow packages, manual link, and custom overlay
     (repo / "zsh").mkdir()
+    (repo / "zsh" / ".zshenv").write_text("# zshenv\n", encoding="utf-8")
     (repo / "zsh" / ".zshrc").write_text("# zshrc\n", encoding="utf-8")
     (repo / "zsh" / ".zprofile").write_text("# zprofile\n", encoding="utf-8")
     (repo / "git" / ".config" / "git" / "template" / "hooks").mkdir(parents=True)
@@ -307,6 +310,7 @@ def test_link_status_diff_capture_unlink_in_isolated_home(tmp_path: Path) -> Non
     )
     assert rc == 0
     assert (home / ".backups").stat().st_mode & 0o777 == 0o700
+    assert (home / ".zshenv").is_symlink()
     assert (home / ".zshrc").is_symlink()
     assert (home / ".zprofile").is_symlink()
     assert list((home / ".backups").glob(".zprofile.backup.*"))
@@ -815,3 +819,88 @@ def test_docs_contains_no_personal_user_paths() -> None:
         assert forbidden not in path.read_bytes(), (
             f"Personal user path leaked in {path.relative_to(REPO_ROOT)}"
         )
+
+
+def test_zshenv_is_tracked_in_zsh_stow_targets() -> None:
+    paths = GroundhogPaths(repo_dir=REPO_ROOT, home_dir=Path.home())
+    targets = get_targets(paths, "zsh")
+    assert ".zshenv" in targets
+    assert ".zshrc" in targets
+    assert ".zprofile" in targets
+
+    zshenv = REPO_ROOT / "zsh" / ".zshenv"
+    assert zshenv.is_file()
+    forbidden = "/" + "Users/"
+    assert forbidden not in zshenv.read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(not shutil.which("zsh"), reason="zsh not installed")
+def test_zshenv_noninteractive_bootstrap_path_locale_and_quiet(tmp_path: Path) -> None:
+    zsh_bin = shutil.which("zsh")
+    assert zsh_bin is not None
+    zdotdir = REPO_ROOT / "zsh"
+    assert (zdotdir / ".zshenv").is_file()
+
+    # Zero stdout/stderr on non-interactive zsh -c 'true'
+    base_env = {"HOME": str(tmp_path), "ZDOTDIR": str(zdotdir), "PATH": "", "LANG": "C"}
+    quiet = subprocess.run(
+        [zsh_bin, "-c", "true"],
+        env=base_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert quiet.returncode == 0
+    assert quiet.stdout == ""
+    assert quiet.stderr == ""
+
+    # Empty PATH and LANG=C resolves Homebrew bin and sets UTF-8 LANG
+    bootstrap = subprocess.run(
+        [zsh_bin, "-c", 'printf "%s\\n%s\\n" "$PATH" "$LANG"'],
+        env=base_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bootstrap.returncode == 0
+    assert bootstrap.stderr == ""
+    path_out, lang_out = bootstrap.stdout.splitlines()
+    assert path_out.split(":")[0] == "/opt/homebrew/bin"
+    if os.path.isdir("/usr/local/bin"):
+        assert "/usr/local/bin" in path_out.split(":")
+    assert "UTF-8" in lang_out.upper() or "UTF8" in lang_out.upper()
+
+    # POSIX locale is also replaced; existing UTF-8 locale is preserved
+    posix_res = subprocess.run(
+        [zsh_bin, "-c", 'printf "%s" "$LANG"'],
+        env={"HOME": str(tmp_path), "ZDOTDIR": str(zdotdir), "PATH": "", "LANG": "POSIX"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert posix_res.returncode == 0
+    assert posix_res.stdout == "en_US.UTF-8"
+
+    preserved_res = subprocess.run(
+        [zsh_bin, "-c", 'printf "%s" "${LC_ALL:-}:${LANG:-}"'],
+        env={
+            "HOME": str(tmp_path),
+            "ZDOTDIR": str(zdotdir),
+            "PATH": "",
+            "LC_ALL": "en_AU.UTF-8",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert preserved_res.returncode == 0
+    assert preserved_res.stdout == "en_AU.UTF-8:"
+
+
+def test_sshd_hardening_template_includes_keepalives_and_acceptenv() -> None:
+    template = (
+        REPO_ROOT / "ansible" / "roles" / "macos_defaults" / "templates" / "sshd-hardening.conf.j2"
+    ).read_text(encoding="utf-8")
+    assert "AcceptEnv LANG LC_* MOBILE" in template
+    assert "ClientAliveInterval 30" in template
+    assert "ClientAliveCountMax 3" in template
