@@ -355,11 +355,65 @@ def test_refuses_case_variant_sensitive_dirs_on_macos(tmp_path: Path, target_kin
     assert recorded is None
 
 
+def test_git_file_worktree_mounts_existing_commondir_read_only(tmp_path: Path) -> None:
+    home, bin_dir, args_file = _setup_fake_home(tmp_path)
+    repo_git = home / "projects" / "main-repo" / ".git"
+    wt_gitdir = repo_git / "worktrees" / "t-1"
+    wt_gitdir.mkdir(parents=True)
+    (wt_gitdir / "commondir").write_text("../..\n", encoding="utf-8")
+
+    workspace = home / "projects" / "wt-1"
+    workspace.mkdir(parents=True)
+    (workspace / ".git").write_text(f"gitdir: {wt_gitdir}\n", encoding="utf-8")
+
+    proc, recorded = _run_agent_box(
+        ["--dir", str(workspace), "--", "true"],
+        home_dir=home,
+        bin_dir=bin_dir,
+        args_file=args_file,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert recorded is not None
+    volumes = _flag_values(recorded, "-v")
+    assert f"{workspace.resolve()}:/workspace" in volumes
+    assert f"{repo_git.resolve()}:{repo_git.resolve()}:ro" in volumes
+
+
+def test_tmpfs_mounts_allow_non_root_home_and_tmp_exec(tmp_path: Path) -> None:
+    home, bin_dir, args_file = _setup_fake_home(tmp_path)
+    workspace = home / "projects" / "app"
+
+    proc, recorded = _run_agent_box(
+        ["--dir", str(workspace), "--", "true"],
+        home_dir=home,
+        bin_dir=bin_dir,
+        args_file=args_file,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert recorded is not None
+    tmpfs_mounts = _flag_values(recorded, "--tmpfs")
+    assert any(m.startswith("/tmp:") and "exec" in m for m in tmpfs_mounts)
+    assert any(
+        m.startswith("/home/agent:") and "uid=1000" in m and "gid=1000" in m for m in tmpfs_mounts
+    )
+
+
 def test_dockerfile_pins_tools_and_keeps_cooldown() -> None:
     content = DOCKERFILE.read_text(encoding="utf-8")
     assert 'exclude-newer = "7 days"' in content
-    assert "RUFF_VERSION=" in content
-    assert "PYTEST_VERSION=" in content
+    for var in (
+        "RUFF_VERSION=",
+        "PYTEST_VERSION=",
+        "TY_VERSION=",
+        "PRE_COMMIT_VERSION=",
+        "YAMLLINT_VERSION=",
+        "ANSIBLE_CORE_VERSION=",
+        "ANSIBLE_LINT_VERSION=",
+        "GITLEAKS_VERSION=",
+        "NUSHELL_VERSION=",
+        "ANSIBLE_COMMUNITY_GENERAL_VERSION=",
+    ):
+        assert var in content
     assert "ruff==${RUFF_VERSION}" in content
     assert "pytest==${PYTEST_VERSION}" in content
     assert "USER 1000:1000" in content
