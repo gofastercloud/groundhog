@@ -535,3 +535,128 @@ def test_cmd_ansible_tty_fallback_removes_sudoers_dropin(
     assert not fake_sudoers.exists()
     assert "retrying interactively" in err.getvalue()
     assert "remains active" not in err.getvalue()
+
+
+def test_cmd_link_prechecks_pinned_tmux_plugins_variants_and_missing_conf(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    home = tmp_path / "home"
+    repo.mkdir()
+    home.mkdir()
+    (repo / "groundhog").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+
+    events: list[tuple[str, str, Path, str]] = []
+
+    def fake_ensure_git_checkout(repo_url: str, target_dir: Path, commit: str) -> None:
+        events.append(("checkout", repo_url, target_dir, commit))
+
+    class FakeProc:
+        def __init__(self) -> None:
+            self.returncode = 0
+            self.stdout = 'Already installed "tmux"\n'
+            self.stderr = ""
+
+    def fake_run(cmd: list[str], **_kwargs: object) -> FakeProc:
+        events.append(("run", cmd[0], Path(cmd[0]), ""))
+        return FakeProc()
+
+    monkeypatch.setattr("groundhog.ops.STOW_PACKAGES", ())
+    monkeypatch.setattr("groundhog.ops.manual_links", lambda _paths: [])
+    monkeypatch.setattr("groundhog.ops.app_copies", lambda _paths: [])
+    monkeypatch.setattr("groundhog.ops.shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("groundhog.ops.ensure_git_checkout", fake_ensure_git_checkout)
+    monkeypatch.setattr("groundhog.ops.subprocess.run", fake_run)
+
+    paths = GroundhogPaths(repo_dir=repo, home_dir=home)
+    plugins_dir = home / ".tmux" / "plugins"
+    tpm_install = plugins_dir / "tpm" / "bin" / "install_plugins"
+
+    # Missing tmux.conf: only TPM itself is checked out before install_plugins runs.
+    rc_missing = cmd_link(
+        paths, skip_hooks=True, skip_tmux=False, skip_bat=True, out=io.StringIO(), err=io.StringIO()
+    )
+    assert rc_missing == 0
+    assert events == [
+        (
+            "checkout",
+            "https://github.com/tmux-plugins/tpm",
+            plugins_dir / "tpm",
+            "99469c4a9b1ccf77fade25842dc7bafbc8ce9946",
+        ),
+        ("run", str(tpm_install), tpm_install, ""),
+    ]
+
+    # XDG tmux.conf takes precedence over ~/.tmux.conf and handles quote/URL/comment variants.
+    events.clear()
+    sha_a = "b2f219c00609ea1772bcfbdae0697807184743e4"
+    sha_b = "43832651ede43f54dcf0588727c1957fe648d57d"
+    sha_c = "ACFD36E4FCBA99F8310A7DFB432111C242FE7392"
+    (home / ".tmux.conf").write_text(
+        f"set -g @plugin 'tmux-plugins/ignored-fallback#{sha_a}'\n",
+        encoding="utf-8",
+    )
+    xdg_conf = home / ".config" / "tmux" / "tmux.conf"
+    xdg_conf.parent.mkdir(parents=True)
+    xdg_conf.write_text(
+        "\n".join(
+            [
+                "# set -g @plugin 'commented/out#b2f219c00609ea1772bcfbdae0697807184743e4'",
+                "set -g @plugin 'tmux-plugins/tpm#99469c4a9b1ccf77fade25842dc7bafbc8ce9946'",
+                f"set -g @plugin 'catppuccin/tmux#{sha_a}' # v2.1.3",
+                f'set-option -g @plugin "https://example.com/org/custom-plugin.git#{sha_b}"',
+                f"set -g @plugin tmux-plugins/tmux-yank#{sha_c}",
+                "set -g @plugin 'tmux-plugins/unpinned'",
+                "set -g @plugin 'tmux-plugins/branch-pinned#main'",
+                "set -g @plugin 'tmux-plugins/short-sha#deadbeef'",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    rc_xdg = cmd_link(
+        paths, skip_hooks=True, skip_tmux=False, skip_bat=True, out=io.StringIO(), err=io.StringIO()
+    )
+    assert rc_xdg == 0
+    assert events == [
+        (
+            "checkout",
+            "https://github.com/tmux-plugins/tpm",
+            plugins_dir / "tpm",
+            "99469c4a9b1ccf77fade25842dc7bafbc8ce9946",
+        ),
+        ("checkout", "https://github.com/catppuccin/tmux", plugins_dir / "tmux", sha_a),
+        (
+            "checkout",
+            "https://example.com/org/custom-plugin.git",
+            plugins_dir / "custom-plugin",
+            sha_b,
+        ),
+        (
+            "checkout",
+            "https://github.com/tmux-plugins/tmux-yank",
+            plugins_dir / "tmux-yank",
+            sha_c.lower(),
+        ),
+        ("run", str(tpm_install), tpm_install, ""),
+    ]
+
+    # Also verify the real repo tmux/.tmux.conf pins all non-TPM plugins cleanly.
+    events.clear()
+    xdg_conf.unlink()
+    (home / ".tmux.conf").write_text(
+        (REPO_ROOT / "tmux" / ".tmux.conf").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    rc_repo = cmd_link(
+        paths, skip_hooks=True, skip_tmux=False, skip_bat=True, out=io.StringIO(), err=io.StringIO()
+    )
+    assert rc_repo == 0
+    checked_out = [(url, path.name) for kind, url, path, _sha in events if kind == "checkout"]
+    assert ("https://github.com/catppuccin/tmux", "tmux") in checked_out
+    assert ("https://github.com/tmux-plugins/tmux-battery", "tmux-battery") in checked_out
+    assert ("https://github.com/tmux-plugins/tmux-resurrect", "tmux-resurrect") in checked_out
+    assert ("https://github.com/tmux-plugins/tmux-continuum", "tmux-continuum") in checked_out
+    assert ("https://github.com/tmux-plugins/tmux-yank", "tmux-yank") in checked_out
+    assert events[-1] == ("run", str(tpm_install), tpm_install, "")
