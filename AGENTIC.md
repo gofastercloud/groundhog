@@ -34,9 +34,9 @@ cd ~/groundhog
 
 What those roles configure for you:
 - **Claude Code** (`roles/claude_code`): merges OS-level Seatbelt sandboxing (`sandbox.enabled: true`, `allowUnsandboxedCommands: false`), Seatbelt `sandbox.filesystem.denyRead` blocks (`~/.ssh`, `~/.aws`, `~/.config/gh`, `~/.config/groundhog`, `~/.config/private`, `~/.gnupg`, `~/.kube`, `~/.netrc`, `~/.secrets`, `~/.supabase`, `~/.terraform.d`, `.env*`, `*.pem`, `*.key`), matching `Read`/`Edit`/`Write` deny rules (including `~/.config/groundhog/**`), destructive push blocks (`git push --force`, `--force-with-lease`, `+*`, `--delete`), and an automatic `ruff` formatter hook into `~/.claude/settings.json` without overwriting your existing plugins, theme, or model settings.
-- **Antigravity CLI** (`roles/antigravity`): writes `~/.gemini/antigravity-cli/settings.json` with templated `trustedWorkspaces` (no hardcoded home-directory paths) and links `skills/groundhog` into `~/.gemini/antigravity/skills` and `~/.gemini/config/skills`.
-- **Codex CLI** (`roles/codex`): scaffolds `~/.codex/config.toml` (`force: false`) with `approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`, `network_access = false`, and `shell_environment_policy` (`inherit = "core"`), and links `skills/groundhog` into `~/.codex/skills`.
-- **Agent GitHub broker** (`roles/agent_git`): templates `~/.config/groundhog/agent-git.json`, installs `~/.local/bin/agent-git` and `~/.local/bin/agent-gh` (1-hour single-repo GitHub App tokens + dedicated signing-only SSH key at `~/.config/groundhog/agent_sign_ed25519.pub`, keeping your Secretive master keys untouched), and links `skills/agent-git` into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`.
+- **Antigravity CLI** (`roles/antigravity`): writes `~/.gemini/antigravity-cli/settings.json` with templated `trustedWorkspaces` (no hardcoded home-directory paths), links `skills/groundhog` into `~/.gemini/config/skills`, and removes any legacy Groundhog symlink in `~/.gemini/antigravity/skills` (so Antigravity does not load skills twice).
+- **Codex CLI** (`roles/codex`): scaffolds `~/.codex/config.toml` (`force: false`) with `approval_policy = "on-request"`, `sandbox_mode = "workspace-write"`, `network_access = false`, and `shell_environment_policy` (`inherit = "core"`), links `skills/groundhog` into `~/.agents/skills` (Codex's user skill directory), and removes any legacy Groundhog symlink in `~/.codex/skills`.
+- **Agent GitHub broker** (`roles/agent_git`): templates `~/.config/groundhog/agent-git.json`, installs `~/.local/bin/agent-git` and `~/.local/bin/agent-gh` (1-hour single-repo GitHub App tokens + dedicated signing-only SSH key at `~/.config/groundhog/agent_sign_ed25519.pub`, keeping your Secretive master keys untouched), links `skills/agent-git` into the 3 canonical directories (`~/.claude/skills`, `~/.gemini/config/skills`, `~/.agents/skills`), and removes legacy symlinks in `~/.gemini/antigravity/skills` and `~/.codex/skills`.
 
 ## 2. Defence in depth (why deny lists alone are not enough)
 
@@ -94,11 +94,11 @@ agent-box --net --memory 8g --image python:3.13-slim
 
 ## 5. Vendor-agnostic autonomous agency (`groundhog-agency`)
 
-Enable `agency_enabled: true` and `agent_git_enabled: true` to link all 9 canonical `groundhog-agency` skills (`/spec`, `/next`, `/next-all`, `/full-auto`, `/architect`, `/frontend-design`, `/research`, `/retro`, `/handoff`) into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`, install the 5 CLI wrappers (`agency-install`, `agency-dash`, `agency-report`, `agency-kb`, `agency-gtq`), and back your cross-project BM25 knowledge base (`~/.agency-kb`) in `custom/agency-kb/` for cross-Mac sync:
+Enable `agency_enabled: true` and `agent_git_enabled: true` to run `groundhog-agency/install.py --link-skills` (installing `agency-*` prefixed copies across the 3 canonical directories `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills`, plus cleaning legacy links), install the 5 CLI wrappers (`agency-install`, `agency-dash`, `agency-report`, `agency-kb`, `agency-gtq`), and back your cross-project BM25 knowledge base (`~/.agency-kb`) in `custom/agency-kb/` for cross-Mac sync:
 
 ```nu
 # One-command repo onboarding (files, readiness pre-flight, CODEOWNERS, labels, signed ruleset, setup PR)
-agency-install /path/to/repo --ship
+agency-install /path/to/repo --required-check verify --ship
 
 # Launch orchestrator + live tmux dashboard
 agency-dash up --vendor claude   # or --vendor codex
@@ -108,7 +108,10 @@ agency-kb search "ffmpeg audio" --top 5
 agency-report
 ```
 
-Implementers and reviewers run verification inside offline `agent-box` by default (including automated visual reviewer checks on UI/frontend changes alongside `/frontend-design`), sign commits via `agent-git` (dedicated signing-only key at `~/.config/groundhog/agent_sign_ed25519.pub`), ship PRs via `agent-gh` respecting each repo's `autonomous` vs `human-review` policy, and distil build learnings into `custom/agency-kb/` via `/retro`. (`groundhog-agency` also works standalone without Groundhog — see its [USAGE.md](https://github.com/gofastercloud/groundhog-agency/blob/main/USAGE.md).)
+Harness highlights in `groundhog-agency`:
+- **Vendor-neutral roles**: `implementer`, `reviewer`, `scout`, and read-only web `researcher` (`WebSearch`/`WebFetch`, no `Bash`), plus `@AGENTS.md` import in `CLAUDE.md` and Codex `agents/openai.yaml` policies keeping `/spec`, `/full-auto`, and `/architect` strictly user-invoked.
+- **Gated autonomous merges**: pass `--required-check <NAME>` on `autonomous` broker repos to enable GitHub `allow_auto_merge`, require passing CI status checks in the branch ruleset, grant narrow trailing-wildcard `agent-gh pr merge --squash --auto --delete-branch` permissions (while keeping `--admin` and unscoped `agent-gh api` denied), and confine `gtq.py` `agent-gh issue edit` checks to labels only.
+- **Offline verification & cross-project KB**: implementers and reviewers run verify commands inside offline `agent-box` by default (plus visual screenshot checks on UI work alongside `/frontend-design`), sign commits via `agent-git` (origin-pinned pushes only), and distil build learnings into `custom/agency-kb/` via `/retro`. (`groundhog-agency` also works standalone without Groundhog — see its [USAGE.md](https://github.com/gofastercloud/groundhog-agency/blob/main/USAGE.md).)
 
 ## 6. Autonomous GitHub workflow (`agent-git` & `agent-gh`)
 
@@ -130,4 +133,4 @@ agent-gh pr create --fill --label agent-authored
 
 - **Organise secrets outside Groundhog.** Groundhog deliberately avoids keeping a plaintext secrets file on disk. Use your preferred secrets manager (such as 1Password CLI `op run`, macOS Keychain, or `sops`/`age`) to inject credentials per command rather than exporting them globally or dropping live `.env` files inside agent workspaces.
 - **Prefer local CLIs over stacking MCP servers.** Tools like `gh`, `uv`, `ruff`, `ast-grep`, `jq`, `yq`, and `difftastic` burn far fewer context tokens than bloated MCP schemas and avoid running unpinned `npx -y` servers.
-- **Keep `AGENTS.md` and `skills/groundhog/SKILL.md` wired up.** Both `groundhog` and `custom.example/` include `AGENTS.md` (with a `CLAUDE.md` `@AGENTS.md` pointer), and `skills/groundhog/SKILL.md` teaches any coding agent how to install apps, edit dotfiles, and verify changes declaratively. When the corresponding agent flags are on, Groundhog symlinks its skills straight into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`.
+- **Keep `AGENTS.md` and `skills/groundhog/SKILL.md` wired up.** Both `groundhog` and `custom.example/` include `AGENTS.md` (with a `CLAUDE.md` `@AGENTS.md` pointer), and `skills/groundhog/SKILL.md` teaches any coding agent how to install apps, edit dotfiles, and verify changes declaratively. When the corresponding agent flags are on, Groundhog installs skills into the 3 canonical directories: `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills`.
