@@ -331,6 +331,9 @@ done < <(grep -Eo '^[a-z0-9_]+_enabled:' "$DEFAULT_VARS" | tr -d ':')
 assert_contains "$ROOT/scripts/vm_test.sh" '${TAG_ARGS[@]+"${TAG_ARGS[@]}"}'
 assert_not_contains "$ROOT/scripts/vm_test.sh" "' _ \"\${TAG_ARGS[@]}\""
 assert_contains "$ROOT/scripts/vm_test.sh" 'PASSED=true'
+assert_contains "$ROOT/scripts/vm_test.sh" '--exclude=".agents"'
+assert_contains "$ROOT/scripts/vm_test.sh" '--exclude="STATUS.md"'
+assert_contains "$ROOT/Makefile" 'verify: python precommit'
 assert_contains "$ROOT/ansible/bootstrap.sh" '${ANSIBLE_ARGS[@]+"${ANSIBLE_ARGS[@]}"}'
 assert_not_contains "$ROOT/ansible/bootstrap.sh" 'ansible "${ANSIBLE_ARGS[@]}"'
 [[ -x "$ROOT/scripts/agent-box.sh" ]] || fail "scripts/agent-box.sh must be executable"

@@ -131,6 +131,11 @@ tart exec "$VM_NAME" bash -euo pipefail -c '
     --exclude=".ruff_cache" \
     --exclude="__pycache__" \
     --exclude=".claude" \
+    --exclude=".agents" \
+    --exclude=".agency" \
+    --exclude=".worktrees" \
+    --exclude="STATUS.md" \
+    --exclude="nvim.log" \
     "/Volumes/My Shared Files/repo/" "$HOME/groundhog/"
   git -C "$HOME/groundhog" init -b main >/dev/null
   git -C "$HOME/groundhog" config user.name "Groundhog VM"

@@ -56,7 +56,7 @@ doctor:
 	fi; \
 	echo "All verification tools are installed."
 
-verify: precommit python test nu ansible-syntax ansible-lint verify-custom
+verify: python precommit test nu ansible-syntax ansible-lint verify-custom
 	@echo "make verify: all checks passed"
 
 precommit:
@@ -73,8 +73,8 @@ python:
 	@if command -v ruff >/dev/null && command -v ty >/dev/null && command -v uv >/dev/null; then \
 		ruff check src tests; \
 		ruff format --check src tests; \
-		ty check src tests; \
 		uv run --frozen --group dev pytest -q; \
+		ty check src tests; \
 	elif [[ "$(ALLOW_SKIP)" == "1" ]]; then \
 		echo "SKIP: ruff/ty/uv not installed (ALLOW_SKIP=1)"; \
 	else \
