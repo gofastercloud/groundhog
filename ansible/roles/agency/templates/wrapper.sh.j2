@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Managed by Groundhog (ansible/roles/agency) — do not edit directly.
 set -euo pipefail
+{% if item.env_kb_dir | default('') %}
+if [[ -z "${AGENCY_KB_DIR:-}" ]]; then
+  export AGENCY_KB_DIR={{ item.env_kb_dir | quote }}
+fi
+{% endif %}
 {% if item.extra %}
 exec python3 -I {{ item.script | quote }} {{ item.extra | quote }} "$@"
 {% else %}
