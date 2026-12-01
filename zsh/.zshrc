@@ -77,6 +77,20 @@ alias gs='git status -sb'
 alias gd='git diff'
 alias gl='git log --oneline --graph --decorate'
 
+# Detect remote interactive logins (Mosh or SSH) and flag mobile sessions
+_groundhog_is_mosh=0
+if [[ -n "${PPID:-}" ]] && command -v ps &>/dev/null; then
+  case "$(ps -p "$PPID" -o comm= 2>/dev/null)" in
+    *mosh-server*) _groundhog_is_mosh=1 ;;
+  esac
+fi
+
+if (( _groundhog_is_mosh )) || [[ -n "${MOBILE:-}" ]]; then
+  export MOBILE=1
+  export CLAUDE_CODE_NO_FLICKER=1
+  export CLAUDE_CODE_TMUX_TRUECOLOR=1
+fi
+
 # Prompt (oh-my-posh, with plain fallback for mobile / Apple Terminal)
 if [[ -n "${MOBILE:-}" || "${TERM_PROGRAM:-}" == "Apple_Terminal" ]]; then
   PROMPT='%F{cyan}%n@%m%f:%F{yellow}%~%f %# '
@@ -89,3 +103,15 @@ fi
 if [[ -f "$HOME/.zshrc.local" ]]; then
   source "$HOME/.zshrc.local"
 fi
+
+# Auto-attach interactive remote Mosh/SSH logins to grouped mobile tmux
+if [[ -o interactive ]] \
+  && [[ -t 0 && -t 1 ]] \
+  && [[ -z "${TMUX:-}" ]] \
+  && [[ -z "${NO_TMUX:-}" ]] \
+  && [[ -x "$HOME/.local/bin/mobile-tmux" ]] \
+  && { (( _groundhog_is_mosh )) || [[ -n "${SSH_CONNECTION:-}" || -n "${SSH_TTY:-}" ]]; }; then
+  unset _groundhog_is_mosh
+  exec "$HOME/.local/bin/mobile-tmux"
+fi
+unset _groundhog_is_mosh

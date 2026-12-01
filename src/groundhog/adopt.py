@@ -45,6 +45,7 @@ MANAGED_BIN_NAMES: tuple[str, ...] = (
     "agency-report",
     "interactive-shell",
     "ghostty-tmux",
+    "mobile-tmux",
 )
 
 
