@@ -10,6 +10,25 @@
   check_mode: false
   failed_when: macos_defaults_orb_bin.rc not in [0, 1]
 
+- name: Check whether OrbStack CLI is initialised and reachable
+  ansible.builtin.command:
+    cmd: orb config get app.start_at_login
+  register: macos_defaults_orb_ready
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  when: macos_defaults_orb_bin.rc == 0
+
+- name: Warn when OrbStack CLI cannot start or is not yet initialised
+  ansible.builtin.debug:
+    msg: >-
+      Skipped OrbStack configuration because `orb` is not ready (open OrbStack.app once
+      to finish initialising its CLI, then re-run `./groundhog ansible --tags defaults`;
+      inside a nested VM without virtualisation support, this skip is expected).
+  when:
+    - macos_defaults_orb_bin.rc == 0
+    - (macos_defaults_orb_ready.rc | default(1)) != 0
+
 - name: Read current OrbStack settings
   ansible.builtin.command:
     cmd: "orb config get {{ item.key }}"
@@ -19,7 +38,9 @@
   register: macos_defaults_orb_current
   changed_when: false
   check_mode: false
-  when: macos_defaults_orb_bin.rc == 0
+  when:
+    - macos_defaults_orb_bin.rc == 0
+    - (macos_defaults_orb_ready.rc | default(1)) == 0
 
 - name: Apply OrbStack settings
   ansible.builtin.command:
@@ -29,5 +50,6 @@
     label: "{{ item.item.key }}={{ item.item.value }}"
   when:
     - macos_defaults_orb_bin.rc == 0
+    - (macos_defaults_orb_ready.rc | default(1)) == 0
     - (item.stdout | default('') | trim) != (item.item.value | string)
   changed_when: true

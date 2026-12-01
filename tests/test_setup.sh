@@ -248,6 +248,7 @@ assert_contains "$ROOT/ansible/roles/macos_defaults/tasks/file_handlers.yml" 'du
 assert_contains "$ROOT/ansible/roles/macos_defaults/tasks/shottr.yml" 'KeyboardShortcuts_area'
 assert_contains "$ROOT/ansible/roles/macos_defaults/tasks/betterdisplay.yml" 'SUSendProfileInfo'
 assert_contains "$ROOT/ansible/roles/macos_defaults/tasks/orbstack.yml" 'orb config set'
+assert_contains "$ROOT/ansible/roles/macos_defaults/tasks/orbstack.yml" 'macos_defaults_orb_ready'
 assert_contains "$POWER_ROLE" "when: machine_profile == 'desktop'"
 assert_contains "$POWER_ROLE" 'cmd: pmset -a networkoversleep 0'
 
