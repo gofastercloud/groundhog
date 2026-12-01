@@ -65,6 +65,7 @@ YUBIKEY_ROLE="$ROOT/ansible/roles/yubikey/tasks/main.yml"
 SUDO_ROLE="$ROOT/ansible/roles/sudo/tasks/main.yml"
 DEFAULT_VARS="$ROOT/ansible/vars/default.config.yml"
 TMUX_CONF="$ROOT/tmux/.tmux.conf"
+TMUX_MOBILE_CONF="$ROOT/tmux/.tmux.mobile.conf"
 README="$ROOT/README.md"
 
 # Core Brewfile checks (public defaults stay clean of personal/hardware/MAS bloat).
@@ -296,6 +297,15 @@ assert_contains "$SUDO_LOCAL_TEMPLATE" '/usr/local/lib/pam/pam_u2f.so cue authfi
 assert_contains "$SUDO_CHECK_PAM" 'stat -L -f'
 assert_contains "$SUDO_CHECK_PAM" '022'
 assert_contains "$YUBIKEY_ROLE" 'when: yubikey_enabled | default(false) | bool'
+assert_contains "$TMUX_CONF" 'set -g escape-time 10'
+assert_not_contains "$TMUX_CONF" 'set -g escape-time 0'
+assert_contains "$TMUX_CONF" 'setw -g aggressive-resize on'
+assert_contains "$TMUX_CONF" 'setw -g window-size latest'
+assert_contains "$TMUX_CONF" 'set -ga update-environment " MOBILE CLAUDE_CODE_NO_FLICKER CLAUDE_CODE_TMUX_TRUECOLOR"'
+assert_contains "$TMUX_CONF" 'set-hook -g client-attached'
+assert_contains "$TMUX_CONF" 'set-hook -g client-detached'
+assert_not_contains "$TMUX_MOBILE_CONF" 'source-file ~/.tmux.conf'
+assert_contains "$TMUX_MOBILE_CONF" "set -g status-left"
 assert_contains "$TMUX_CONF" 'set -g status-interval 30'
 assert_contains "$TMUX_CONF" 'sesh connect'
 assert_contains "$TMUX_CONF" 'bind y run-shell "$HOME/.local/bin/groundhog tmux-copy-last #{pane_id}"'
@@ -409,6 +419,21 @@ if command -v tmux >/dev/null; then
             fail "tmux rejects $conf: $out"
         fi
     done
+    opts=$(tmux -S "$tmux_dir/sock2" -f /dev/null start-server \; source-file "$TMUX_CONF" \; show-options -gv escape-time \; show-options -gwv window-size \; show-options -gwv aggressive-resize \; show-options -gv update-environment \; show-hooks -g \; kill-server 2>&1) || true
+    if [[ "$opts" != *"error creating"* && "$opts" != *"Operation not permitted"* ]]; then
+        if [[ "$opts" =~ (unknown\ command|unknown\ option|invalid\ option|ambiguous) ]]; then
+            rm -rf "$tmux_dir"
+            fail "tmux option check failed: $opts"
+        fi
+        grep -qx '10' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux escape-time must be 10"; }
+        grep -qx 'latest' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux window-size must be latest"; }
+        grep -qx 'on' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux aggressive-resize must be on"; }
+        grep -Fq 'MOBILE' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux update-environment missing MOBILE"; }
+        grep -Fq 'CLAUDE_CODE_NO_FLICKER' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux update-environment missing CLAUDE_CODE_NO_FLICKER"; }
+        grep -Fq 'CLAUDE_CODE_TMUX_TRUECOLOR' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux update-environment missing CLAUDE_CODE_TMUX_TRUECOLOR"; }
+        grep -Fq 'client-attached' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux missing client-attached hook"; }
+        grep -Fq 'client-detached' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux missing client-detached hook"; }
+    fi
     rm -rf "$tmux_dir"
 fi
 
