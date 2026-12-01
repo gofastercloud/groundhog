@@ -47,3 +47,5 @@ nushell/**/history.sqlite3*
 nushell/**/vendor/
 nushell/**/local.nu
 nushell/**/plugin.msgpackz
+.agency/
+.worktrees/
