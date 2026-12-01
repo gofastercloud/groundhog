@@ -21,6 +21,7 @@ from groundhog.helpers import (
     merge_claude_settings_file,
 )
 from groundhog.ops import (
+    STATIC_TARGETS,
     cmd_ansible,
     cmd_capture,
     cmd_diff,
@@ -822,6 +823,10 @@ def test_docs_contains_no_personal_user_paths() -> None:
 
 
 def test_zshenv_is_tracked_in_zsh_stow_targets() -> None:
+    assert ".zshenv" in STATIC_TARGETS["zsh"]
+    assert ".zshrc" in STATIC_TARGETS["zsh"]
+    assert ".zprofile" in STATIC_TARGETS["zsh"]
+
     paths = GroundhogPaths(repo_dir=REPO_ROOT, home_dir=Path.home())
     targets = get_targets(paths, "zsh")
     assert ".zshenv" in targets
@@ -834,10 +839,9 @@ def test_zshenv_is_tracked_in_zsh_stow_targets() -> None:
     assert forbidden not in zshenv.read_text(encoding="utf-8")
 
 
-@pytest.mark.skipif(not shutil.which("zsh"), reason="zsh not installed")
 def test_zshenv_noninteractive_bootstrap_path_locale_and_quiet(tmp_path: Path) -> None:
     zsh_bin = shutil.which("zsh")
-    assert zsh_bin is not None
+    assert zsh_bin is not None, "zsh executable is required"
     zdotdir = REPO_ROOT / "zsh"
     assert (zdotdir / ".zshenv").is_file()
 
@@ -865,36 +869,48 @@ def test_zshenv_noninteractive_bootstrap_path_locale_and_quiet(tmp_path: Path) -
     assert bootstrap.returncode == 0
     assert bootstrap.stderr == ""
     path_out, lang_out = bootstrap.stdout.splitlines()
-    assert path_out.split(":")[0] == "/opt/homebrew/bin"
+    path_parts = path_out.split(":")
+    assert path_parts[0] == "/opt/homebrew/bin"
     if os.path.isdir("/usr/local/bin"):
-        assert "/usr/local/bin" in path_out.split(":")
-    assert "UTF-8" in lang_out.upper() or "UTF8" in lang_out.upper()
+        assert "/usr/local/bin" in path_parts
+    assert lang_out == "en_US.UTF-8"
 
-    # POSIX locale is also replaced; existing UTF-8 locale is preserved
-    posix_res = subprocess.run(
-        [zsh_bin, "-c", 'printf "%s" "$LANG"'],
-        env={"HOME": str(tmp_path), "ZDOTDIR": str(zdotdir), "PATH": "", "LANG": "POSIX"},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert posix_res.returncode == 0
-    assert posix_res.stdout == "en_US.UTF-8"
-
-    preserved_res = subprocess.run(
-        [zsh_bin, "-c", 'printf "%s" "${LC_ALL:-}:${LANG:-}"'],
+    # Existing PATH entries are deduplicated with /opt/homebrew/bin prepended first
+    dedup_res = subprocess.run(
+        [zsh_bin, "-c", 'printf "%s" "$PATH"'],
         env={
             "HOME": str(tmp_path),
             "ZDOTDIR": str(zdotdir),
-            "PATH": "",
-            "LC_ALL": "en_AU.UTF-8",
+            "PATH": "/usr/bin:/opt/homebrew/bin:/bin",
         },
         capture_output=True,
         text=True,
         check=False,
     )
-    assert preserved_res.returncode == 0
-    assert preserved_res.stdout == "en_AU.UTF-8:"
+    assert dedup_res.returncode == 0
+    dedup_parts = dedup_res.stdout.split(":")
+    assert dedup_parts[0] == "/opt/homebrew/bin"
+    assert dedup_parts.count("/opt/homebrew/bin") == 1
+    assert "/usr/bin" in dedup_parts
+    assert "/bin" in dedup_parts
+
+    # Unset LANG and bare POSIX locale both fall back to en_US.UTF-8; existing UTF-8 is preserved
+    for extra_env, expected in (
+        ({}, "en_US.UTF-8::"),
+        ({"LANG": "POSIX"}, "en_US.UTF-8::"),
+        ({"LANG": "en_AU.UTF-8"}, "en_AU.UTF-8::"),
+        ({"LC_ALL": "en_AU.UTF-8"}, ":en_AU.UTF-8:"),
+        ({"LC_CTYPE": "UTF-8"}, "::UTF-8"),
+    ):
+        locale_res = subprocess.run(
+            [zsh_bin, "-c", 'printf "%s" "${LANG:-}:${LC_ALL:-}:${LC_CTYPE:-}"'],
+            env={"HOME": str(tmp_path), "ZDOTDIR": str(zdotdir), "PATH": "", **extra_env},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert locale_res.returncode == 0
+        assert locale_res.stdout == expected
 
 
 def test_sshd_hardening_template_includes_keepalives_and_acceptenv() -> None:
