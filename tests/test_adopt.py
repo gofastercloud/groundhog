@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from groundhog import adopt as adopt_mod
 from groundhog.adopt import (
     MANAGED_BIN_NAMES,
     AdoptPlan,
@@ -157,11 +158,18 @@ def test_clean_removes_managed_links_and_restores_backup(
     assert (paths.home_dir / ".ssh" / "config").read_text(encoding="utf-8") == "Host mybox\n"
 
 
-def test_cli_adopt_json_flag(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_adopt_json_flag(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Stub system discovery so the test never shells out to real Homebrew or
+    # the Dock (slow, network-bound, and blocked in sandboxed runs).
+    monkeypatch.setattr(adopt_mod, "_discover_extra_brew", lambda _paths: ['brew "ripgrep"'])
+    monkeypatch.setattr(adopt_mod, "_discover_dock_apps", lambda: ["/Applications/Example.app"])
     paths = _make_fake_repo(tmp_path)
     assert cli_main(["adopt", "--json"], paths=paths) == 0
     data = json.loads(capsys.readouterr().out)
     assert "conflicts" in data and "secret_warnings" in data
+    assert data["dock_apps"] == ["/Applications/Example.app"]
     assert isinstance(subprocess.CompletedProcess([], 0), subprocess.CompletedProcess)
 
 
