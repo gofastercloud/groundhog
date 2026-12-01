@@ -231,8 +231,22 @@ assert_contains "$ROOT/nushell/Library/Application Support/nushell/autoload/orb.
 assert_contains "$ROOT/skills/groundhog/SKILL.md" 'name: groundhog'
 [[ -f "$ROOT/skills/agent-git/SKILL.md" ]] || fail "missing skills/agent-git/SKILL.md"
 assert_contains "$ROOT/skills/agent-git/SKILL.md" 'name: agent-git'
+# GitHub Pages site, modular assets, Three.js SRI pin & logo
 [[ -f "$ROOT/docs/index.html" ]] || fail "missing docs/index.html"
+[[ -f "$ROOT/docs/app.js" ]] || fail "missing docs/app.js"
+[[ -f "$ROOT/docs/style.css" ]] || fail "missing docs/style.css"
+[[ -f "$ROOT/docs/demos.js" ]] || fail "missing docs/demos.js"
+[[ -f "$ROOT/docs/demos.css" ]] || fail "missing docs/demos.css"
+[[ -f "$ROOT/docs/infographic.js" ]] || fail "missing docs/infographic.js"
+[[ -f "$ROOT/docs/infographic.css" ]] || fail "missing docs/infographic.css"
 assert_contains "$ROOT/docs/index.html" 'sha384-GY5FqjttLCFRt/McQbyaVdCk2O1IQtOeX8Py6NfD89BIAsIyJFRl4UgSXrk2vXAk'
+assert_contains "$ROOT/docs/index.html" 'href="style.css"'
+assert_contains "$ROOT/docs/index.html" 'href="demos.css"'
+assert_contains "$ROOT/docs/index.html" 'href="infographic.css"'
+assert_contains "$ROOT/docs/index.html" 'src="app.js"'
+assert_contains "$ROOT/docs/index.html" 'images/groundhog-logo.jpg'
+assert_contains "$ROOT/docs/app.js" './demos.js'
+assert_contains "$ROOT/docs/app.js" './infographic.js'
 assert_contains "$DEFAULT_VARS" 'docker.expose_ports_to_lan: "false"'
 assert_contains "$DEFAULT_VARS" 'betterdisplay_shortcuts:'
 
