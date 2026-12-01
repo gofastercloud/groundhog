@@ -10,6 +10,12 @@
 # off on a running app, use its Settings toggle once: that also restores
 # SSH_AUTH_SOCK, which writing the default alone cannot do.
 #
+# Passwords auto-fill and system authorization dialogs are pinned on so the
+# desired state does not depend on the app's registered defaults, which can
+# change between releases. The pkg postinstall adds pam_immurok to
+# /etc/pam.d/authorization; the sudo role keeps that line in place.
+# Touch ID auto-fill is an Automation entry (automation.json), not a default.
+#
 # The CLI switch is left alone: strong sudo authentication (`imk pam-key
 # install`) goes through the same socket.
 
@@ -27,6 +33,8 @@
   loop:
     - {key: immurok.sshAgentEnabled, value: false}
     - {key: immurok.quickFillEnabled, value: false}
+    - {key: immurok.passwordsFillEnabled, value: true}
+    - {key: immurok.authorizationEnabled, value: true}
   loop_control:
     label: "{{ item.key }}={{ item.value }}"
   when: immurok_app.stat.exists
