@@ -1,5 +1,3 @@
-tap "jandedobbeleer/oh-my-posh"
-
 # Core packages for a modern macOS developer workstation.
 # Personal, hardware-specific, cloud/AI, and Mac App Store packages belong in
 # custom/Brewfile (private overlay) or homebrew/.Brewfile.local (per-machine).
@@ -8,9 +6,9 @@ tap "jandedobbeleer/oh-my-posh"
 brew "atuin"                        # Smart shell history
 brew "carapace"                     # Multi-shell completions (nushell)
 brew "fzf"                          # Fuzzy finder
-brew "jandedobbeleer/oh-my-posh/oh-my-posh"  # Prompt theme engine
 brew "mosh"                         # Resilient remote shell
 brew "nushell"                      # Structured-data shell (default interactive shell)
+brew "oh-my-posh"                   # Prompt theme engine
 brew "sesh"                         # tmux session manager
 brew "tmux"                         # Terminal multiplexer
 brew "vivid"                        # LS_COLORS generator (nushell ls)
