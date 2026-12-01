@@ -169,6 +169,53 @@ Off by default in `ansible/vars/default.config.yml`; turn on what you use in `cu
 | `yubikey_enabled` | `false` | Enables the `yubikey` role and stages root-owned `/usr/local/lib/pam/pam_u2f.so` (+ relocated dylibs) and `/etc/Yubico/u2f_keys` (`0400`) once `~/.config/Yubico/u2f_keys` exists |
 | `immurok_enabled` | `false` | Pins `immurok` defaults (SSH agent/Quick Fill off, password fill/authorisation on) and gates `pam_immurok` in `sudo_local` and `/etc/pam.d/authorization` on strong-key auth |
 
+## Mobile Access (Prompt 3 + Mosh + Tailscale)
+
+Groundhog is set up for roaming iPhone and iPad terminal sessions using [Panic Prompt 3](https://panic.com/prompt/), **Mosh**, and **Tailscale**, attaching straight into your shared desktop `tmux` + Nushell workspace.
+
+### Server prerequisites
+
+- Set `remote_login_enabled: true` and `mosh_enabled: true` in `custom/config.yml` (or `ansible/vars/config.yml`) and apply with `./groundhog ansible --tags defaults,dev-tools`. This enables macOS Remote Login with hardened `sshd` (`050-hardening.conf`), stages `~/.local/bin/mobile-tmux`, and allows `sshd` and Homebrew `mosh-server` through the macOS Application Firewall.
+- Install and sign in to **Tailscale** on both your Mac and iOS device (and approve its Network Extension under *System Settings > General > Login Items & Extensions*). Mosh's UDP traffic (`60000–61000`) stays inside your Tailscale tailnet, so no router port-forwarding is needed.
+
+### Prompt 3 server settings
+
+Create a server entry in Prompt 3 pointing at your Mac's Tailscale hostname (or MagicDNS name) with:
+
+- **Protocol**: **Mosh**
+- **Mosh Server Path**: `/opt/homebrew/bin/mosh-server` (`zsh/.zshenv` also prepends `/opt/homebrew/bin` and ensures a UTF-8 locale for non-interactive Mosh/SSH bootstrap)
+- **Text Encoding**: `Unicode (UTF-8)`
+- **`TERM` (Terminal Type)**: `xterm-256color`
+- **GPU Acceleration**: Leave on by default; toggle **GPU Acceleration** off in Prompt 3 if iOS rendering artefacts (such as garbled lines, blank panes, or TUI redraw glitches) appear.
+
+### How auto-attach works
+
+- Interactive Mosh and SSH logins (when `$TMUX` and `$NO_TMUX` are unset) automatically `exec ~/.local/bin/mobile-tmux`.
+- `mobile-tmux` exports `MOBILE=1`, `CLAUDE_CODE_NO_FLICKER=1`, and `CLAUDE_CODE_TMUX_TRUECOLOR=1`, creates a detached `main` session if none exists, and attaches a grouped session (`mobile-<pid>` with `destroy-unattached on`) linked to `main`. Because `tmux` uses `window-size latest` and `aggressive-resize on`, your phone or iPad resizes cleanly without shrinking desktop windows.
+- `tmux` `client-attached` and `client-detached` hooks switch dynamically to the compact plain-ASCII status bar (`~/.tmux.mobile.conf`, no Nerd Font glyphs required) while a mobile client is attached, and restore the full Catppuccin Mocha desktop bar once all mobile clients detach.
+- Panes launch **Nushell** (`~/.local/bin/interactive-shell`) with a plain `user@host:path` mobile prompt (`MOBILE=1`), while `CLAUDE_CODE_NO_FLICKER=1` and `CLAUDE_CODE_TMUX_TRUECOLOR=1` prevent screen flicker and preserve 24-bit colour when running Claude Code inside `tmux`.
+
+### Recommended Prompt 3 Clips
+
+Add these quick-tap **Clips** to Prompt 3's accessory bar for one-handed `tmux` control (`Ctrl-a` is Groundhog's `tmux` prefix):
+
+| Clip | Sequence | Action |
+|------|----------|--------|
+| **Detach** | `Ctrl-a d` | Detach from the grouped `mobile-<pid>` session (auto-cleaned, `main` keeps running) |
+| **Next window** | `Ctrl-a n` | Switch to the next `tmux` window |
+| **Prev window** | `Ctrl-a p` | Switch to the previous `tmux` window |
+| **Scrollback** | `Ctrl-a [` | Enter `tmux` copy/scrollback mode (`q` to exit; OSC 52 copies back to your device) |
+| **Sessions** | `Ctrl-a T` | Open the `sesh` session picker |
+| **Redraw** | `Ctrl-l` | Redraw the active terminal / TUI screen |
+
+### Recovery escape hatch
+
+If `tmux` or Nushell ever fails to start cleanly over mobile, bypass auto-attach with `NO_TMUX=1` to drop straight into a bare recovery `zsh` login shell:
+
+```bash
+ssh -t host 'NO_TMUX=1 zsh -l'
+```
+
 ## Everyday commands
 
 ```bash
