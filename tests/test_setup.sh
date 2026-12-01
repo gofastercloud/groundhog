@@ -122,7 +122,8 @@ assert_contains "$ROOT/nushell/Library/Application Support/nushell/env.nu" 'com.
 # Ghostty, VS Code, Lazygit
 assert_contains "$GHOSTTY_CONFIG" 'window-save-state = never'
 assert_contains "$GHOSTTY_CONFIG" 'font-family = IoskeleyMonoTerm Nerd Font Mono'
-assert_contains "$GHOSTTY_CONFIG" 'command = shell:exec "$HOME/.local/bin/ghostty-tmux"'
+assert_contains "$GHOSTTY_CONFIG" 'command = shell:"$HOME/.local/bin/ghostty-tmux"'
+assert_not_contains "$GHOSTTY_CONFIG" 'command = shell:exec'
 assert_contains "$GHOSTTY_CONFIG" 'macos-option-as-alt = true'
 assert_not_contains "$GHOSTTY_CONFIG" '/Users/'
 assert_not_contains "$GHOSTTY_CONFIG" 'initial-command'
