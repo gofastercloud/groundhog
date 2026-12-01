@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import shutil
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -660,3 +662,156 @@ def test_cmd_link_prechecks_pinned_tmux_plugins_variants_and_missing_conf(
     assert ("https://github.com/tmux-plugins/tmux-continuum", "tmux-continuum") in checked_out
     assert ("https://github.com/tmux-plugins/tmux-yank", "tmux-yank") in checked_out
     assert events[-1] == ("run", str(tpm_install), tpm_install, "")
+
+
+class _DocsHtmlInspector(HTMLParser):
+    """Collect element IDs and href/src targets from docs/index.html."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.ids: set[str] = set()
+        self.links: list[tuple[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if value is None:
+                continue
+            if name == "id":
+                self.ids.add(value)
+            elif name in {"href", "src"}:
+                self.links.append((name, value))
+
+
+def test_docs_index_mounts_roots_and_has_no_broken_local_links() -> None:
+    docs_dir = REPO_ROOT / "docs"
+    index_html = (docs_dir / "index.html").read_text(encoding="utf-8")
+
+    inspector = _DocsHtmlInspector()
+    inspector.feed(index_html)
+
+    assert "demo-root" in inspector.ids
+    assert "agency-infographic-root" in inspector.ids
+
+    local_targets: list[str] = []
+    for _attr, raw in inspector.links:
+        if raw.startswith(("http://", "https://", "mailto:", "data:", "//", "#")):
+            continue
+        rel = raw.split("#", 1)[0].split("?", 1)[0]
+        if not rel:
+            continue
+        local_targets.append(rel)
+        resolved = (docs_dir / rel).resolve()
+        assert resolved.is_relative_to(docs_dir.resolve()), f"Link escapes docs/: {raw}"
+        assert resolved.is_file(), f"Broken local asset link in docs/index.html: {raw}"
+
+    for expected in (
+        "style.css",
+        "demos.css",
+        "infographic.css",
+        "app.js",
+        "images/groundhog-logo.jpg",
+    ):
+        assert expected in local_targets
+
+    app_js = (docs_dir / "app.js").read_text(encoding="utf-8")
+    imports = re.findall(r"""from\s+['"](\./[^'"]+)['"]""", app_js)
+    assert "./demos.js" in imports
+    assert "./infographic.js" in imports
+    for rel_import in imports:
+        resolved = (docs_dir / rel_import).resolve()
+        assert resolved.is_relative_to(docs_dir.resolve()), f"Import escapes docs/: {rel_import}"
+        assert resolved.is_file(), f"Broken local ES module import in docs/app.js: {rel_import}"
+
+
+def test_docs_demos_defines_six_scenes_and_reduced_motion() -> None:
+    docs_dir = REPO_ROOT / "docs"
+    demos_js = (docs_dir / "demos.js").read_text(encoding="utf-8")
+    demos_css = (docs_dir / "demos.css").read_text(encoding="utf-8")
+
+    scenes_match = re.search(
+        r"const SCENES = \{(?P<body>.*?)\n\};",
+        demos_js,
+        flags=re.DOTALL,
+    )
+    assert scenes_match is not None, "SCENES object not found in docs/demos.js"
+    scenes_body = scenes_match.group("body")
+
+    scene_keys = re.findall(r"^  (?:'([^']+)'|([a-z0-9-]+)):\s*\{", scenes_body, flags=re.MULTILINE)
+    parsed_keys = [quoted or bare for quoted, bare in scene_keys]
+    expected_scenes = ["bootstrap", "agency", "agentic", "pqc", "install-app", "adopt"]
+    assert parsed_keys == expected_scenes
+
+    # Each scene defines label, caption, copy, and steps.
+    assert len(re.findall(r"^    label:\s*'", scenes_body, flags=re.MULTILINE)) == 6
+    assert len(re.findall(r"^    caption:\s*'", scenes_body, flags=re.MULTILINE)) == 6
+    assert len(re.findall(r"^    copy:\s*", scenes_body, flags=re.MULTILINE)) == 6
+    assert len(re.findall(r"^    steps:\s*\[", scenes_body, flags=re.MULTILINE)) == 6
+
+    # Reduced-motion handling in JS runtime and CSS.
+    assert "export function mountDemos" in demos_js
+    assert "prefersReducedMotion" in demos_js
+    assert "return prefersReducedMotion ||" in demos_js
+    assert "@media (prefers-reduced-motion: reduce)" in demos_css
+
+
+def test_docs_infographic_defines_six_stages_retry_mode_and_vendors() -> None:
+    infographic_js = (REPO_ROOT / "docs" / "infographic.js").read_text(encoding="utf-8")
+
+    stages_match = re.search(
+        r"const STAGES = \[(?P<body>.*?)\n\];",
+        infographic_js,
+        flags=re.DOTALL,
+    )
+    assert stages_match is not None, "STAGES array not found in docs/infographic.js"
+    stages_body = stages_match.group("body")
+
+    stage_ids = re.findall(r"^    id:\s*'([^']+)'", stages_body, flags=re.MULTILINE)
+    assert stage_ids == [
+        "spec-kb",
+        "sync-pick-pack",
+        "parallel-implementers",
+        "zero-token-precheck",
+        "fresh-reviewer",
+        "ship-retro-handoff",
+    ]
+    stage_steps = re.findall(r"^    step:\s*'(\d{2})'", stages_body, flags=re.MULTILINE)
+    assert stage_steps == ["01", "02", "03", "04", "05", "06"]
+
+    # Retry-loop mode wiring
+    assert "const RETRY_TOUR =" in infographic_js
+    assert 'data-scenario="happy"' in infographic_js
+    assert 'data-scenario="retry"' in infographic_js
+    assert "retrySummary:" in infographic_js
+    assert 'data-edge="retry"' in infographic_js
+
+    # 3-vendor switcher
+    vendors_match = re.search(
+        r"const VENDORS = \[(?P<body>.*?)\n\];",
+        infographic_js,
+        flags=re.DOTALL,
+    )
+    assert vendors_match is not None, "VENDORS array not found in docs/infographic.js"
+    vendor_pairs = re.findall(
+        r"\{\s*id:\s*'([^']+)',\s*label:\s*'([^']+)'\s*\}",
+        vendors_match.group("body"),
+    )
+    assert vendor_pairs == [
+        ("claude", "Claude Code"),
+        ("antigravity", "Antigravity"),
+        ("codex", "Codex"),
+    ]
+    for vendor_id, _label in vendor_pairs:
+        assert len(re.findall(rf"^      {vendor_id}:\s*\{{", stages_body, flags=re.MULTILINE)) == 6
+    assert "ag-vendor-tab" in infographic_js
+    assert "data-vendor=" in infographic_js
+
+
+def test_docs_contains_no_personal_user_paths() -> None:
+    docs_dir = REPO_ROOT / "docs"
+    forbidden = b"/" + b"Users/"
+    for path in sorted(docs_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        assert forbidden not in path.read_bytes(), (
+            f"Personal user path leaked in {path.relative_to(REPO_ROOT)}"
+        )
