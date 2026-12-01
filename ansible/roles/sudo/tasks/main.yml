@@ -13,6 +13,22 @@
 # (Apple's recommended location that survives macOS upgrades). Deleting
 # /etc/pam.d/sudo_local restores default macOS sudo.
 
+# A pam_immurok line left in /etc/pam.d/authorization after the module is gone
+# breaks every admin dialog and would make the pre-check below abort, so drop
+# it first.
+- name: Check for the pam_immurok module
+  ansible.builtin.stat:
+    path: /usr/local/lib/pam/pam_immurok.so
+  register: sudo_immurok_module
+
+- name: Remove a dangling pam_immurok line from /etc/pam.d/authorization
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/authorization
+    regexp: '^\s*auth\s+\S+\s+\S*pam_immurok\.so'
+    state: absent
+  become: true
+  when: not sudo_immurok_module.stat.exists
+
 # Pre-check verifies existence only so existing machines migrating away from
 # user-owned Homebrew PAM paths can apply this role; the post-check enforces
 # root ownership and non-writable permissions across all referenced modules.
@@ -230,24 +246,6 @@
     validate: "/usr/bin/awk '!/^(#|[[:space:]]*$)/ && !/^auth[[:space:]]+(optional|sufficient)[[:space:]]/ { exit 1 }' %s"
   become: true
 
-# The immurok pkg postinstall also puts pam_immurok first in
-# /etc/pam.d/authorization (admin password dialogs). Keep that line exactly
-# when immurok is enabled and installed, and remove it otherwise: a line that
-# points at a missing module breaks every authorization dialog.
-- name: Manage pam_immurok in /etc/pam.d/authorization
-  ansible.builtin.lineinfile:
-    path: /etc/pam.d/authorization
-    regexp: '^auth\s+sufficient\s+/usr/local/lib/pam/pam_immurok\.so\s*$'
-    line: "auth       sufficient     /usr/local/lib/pam/pam_immurok.so"
-    insertbefore: BOF
-    firstmatch: true
-    state: "{{ sudo_immurok_present | ternary('present', 'absent') }}"
-    owner: root
-    group: wheel
-    mode: "0444"
-    backup: true
-  become: true
-
 - name: Warn when immurok sudo runs without its strong-auth key
   ansible.builtin.debug:
     msg: >-
@@ -272,3 +270,22 @@
 - name: Re-check PAM module paths after rendering sudo_local
   ansible.builtin.include_tasks: check_pam_modules.yml
   when: not ansible_check_mode
+
+# The immurok pkg postinstall puts pam_immurok first in /etc/pam.d/authorization
+# (admin password dialogs). Keep it only when immurok is enabled, installed and
+# using its strong PAM key; without the key the module trusts a bare "OK" on a
+# user-owned socket, so admin dialogs would be passable by any user process.
+# Runs after the re-check so the module has already passed the root-ownership
+# guard via sudo_local.
+- name: Manage pam_immurok in /etc/pam.d/authorization
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/authorization
+    regexp: '^\s*auth\s+\S+\s+\S*pam_immurok\.so'
+    line: "auth       sufficient     /usr/local/lib/pam/pam_immurok.so"
+    insertbefore: BOF
+    firstmatch: true
+    state: "{{ (sudo_immurok_present and sudo_immurok_strong) | ternary('present', 'absent') }}"
+    owner: root
+    group: wheel
+    mode: "0444"
+  become: true

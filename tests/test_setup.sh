@@ -250,7 +250,8 @@ assert_contains "$SUDO_ROLE" 'dest: /usr/local/lib/pam/pam_reattach.so'
 assert_contains "$SUDO_ROLE" 'dest: /etc/Yubico/u2f_keys'
 assert_contains "$SUDO_ROLE" 'register: sudo_yubico_dir'
 assert_contains "$SUDO_ROLE" 'path: /etc/pam.d/authorization'
-assert_contains "$SUDO_ROLE" "state: \"{{ sudo_immurok_present | ternary('present', 'absent') }}\""
+assert_contains "$SUDO_ROLE" "state: \"{{ (sudo_immurok_present and sudo_immurok_strong) | ternary('present', 'absent') }}\""
+assert_contains "$SUDO_ROLE" 'name: Remove a dangling pam_immurok line from /etc/pam.d/authorization'
 IMMUROK_ROLE="$ROOT/ansible/roles/immurok/tasks/main.yml"
 assert_contains "$IMMUROK_ROLE" '{key: immurok.sshAgentEnabled, value: false}'
 assert_contains "$IMMUROK_ROLE" '{key: immurok.quickFillEnabled, value: false}'
