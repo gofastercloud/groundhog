@@ -401,7 +401,7 @@ if command -v tmux >/dev/null; then
     tmux_dir=$(mktemp -d "${TMPDIR:-/tmp}/tmuxcheck.XXXXXX")
     for conf in "$ROOT/tmux/.tmux.conf" "$ROOT/tmux/.tmux.mobile.conf"; do
         rc=0
-        out=$(tmux -S "$tmux_dir/sock" -f "$conf" start-server \; show-messages \; kill-server 2>&1) || rc=$?
+        out=$(tmux -S "$tmux_dir/sock" -f /dev/null start-server \; source-file "$conf" \; kill-server 2>&1) || rc=$?
         if [[ "$out" == *"error creating"* || "$out" == *"Operation not permitted"* ]]; then
             echo "SKIP: tmux cannot create a socket here (sandbox?); $conf not validated" >&2
         elif (( rc != 0 )) || [[ "$out" =~ (unknown\ command|unknown\ option|invalid\ option|ambiguous) ]]; then

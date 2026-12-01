@@ -250,19 +250,56 @@ DOCKER_ARGS=(
   --cap-drop=ALL
   --security-opt=no-new-privileges:true
   --read-only
-  --tmpfs "/tmp:rw,nosuid,nodev,size=1g"
-  --tmpfs "/home/agent:rw,nosuid,nodev,size=512m"
+  --tmpfs "/tmp:rw,exec,nosuid,nodev,size=1g,mode=1777"
+  --tmpfs "/home/agent:rw,nosuid,nodev,size=512m,uid=1000,gid=1000,mode=0755"
   --pids-limit 256
   --memory "$MEMORY"
   --cpus "$CPUS"
   -e HOME=/home/agent
   -e UV_CACHE_DIR=/tmp/uv-cache
+  -e UV_PROJECT_ENVIRONMENT=/tmp/uv-venv
+  -e UV_PYTHON_PREFERENCE=only-system
   -v "${MOUNT_DIR}:/workspace"
   -w /workspace
 )
 
+if [[ "$NET_MODE" == "none" ]]; then
+  DOCKER_ARGS+=(-e UV_OFFLINE=1)
+fi
+
 if [[ "$RW_GIT" -eq 0 && ! -L "${MOUNT_DIR}/.git" && -d "${MOUNT_DIR}/.git" ]]; then
   DOCKER_ARGS+=(-v "${MOUNT_DIR}/.git:/workspace/.git:ro")
+elif [[ "$RW_GIT" -eq 0 && ! -L "${MOUNT_DIR}/.git" && -f "${MOUNT_DIR}/.git" ]]; then
+  gitdir_line=""
+  IFS= read -r gitdir_line < "${MOUNT_DIR}/.git" || true
+  if [[ "$gitdir_line" == "gitdir: "* ]]; then
+    raw_gitdir="${gitdir_line#gitdir: }"
+    if [[ "$raw_gitdir" != /* ]]; then
+      raw_gitdir="${MOUNT_DIR}/${raw_gitdir}"
+    fi
+    if [[ ! -L "$raw_gitdir" && -d "$raw_gitdir" ]]; then
+      worktree_gitdir="$(cd -P "$raw_gitdir" && pwd -P)"
+      common_gitdir="$worktree_gitdir"
+      if [[ ! -L "${worktree_gitdir}/commondir" && -f "${worktree_gitdir}/commondir" ]]; then
+        commondir_rel=""
+        IFS= read -r commondir_rel < "${worktree_gitdir}/commondir" || true
+        if [[ -n "$commondir_rel" ]]; then
+          if [[ "$commondir_rel" != /* ]]; then
+            commondir_cand="${worktree_gitdir}/${commondir_rel}"
+          else
+            commondir_cand="$commondir_rel"
+          fi
+          if [[ ! -L "$commondir_cand" && -d "$commondir_cand" ]]; then
+            common_gitdir="$(cd -P "$commondir_cand" && pwd -P)"
+          fi
+        fi
+      fi
+      DOCKER_ARGS+=(-v "${common_gitdir}:${common_gitdir}:ro")
+      if [[ "$worktree_gitdir" != "$common_gitdir" && "$worktree_gitdir" != "${common_gitdir}/"* ]]; then
+        DOCKER_ARGS+=(-v "${worktree_gitdir}:${worktree_gitdir}:ro")
+      fi
+    fi
+  fi
 fi
 
 if [[ ${#CMD[@]} -eq 0 ]]; then
