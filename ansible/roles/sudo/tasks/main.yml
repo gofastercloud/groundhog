@@ -80,8 +80,11 @@
     mode: "0755"
     follow: false
   become: true
+  register: sudo_yubico_dir
   when: sudo_yubikey_active
 
+# In --check mode the directory task above only reports that it would create
+# /etc/Yubico, so copying into it would fail; skip the copy until a real run.
 - name: Install root-owned /etc/Yubico/u2f_keys
   ansible.builtin.copy:
     src: "{{ home_dir }}/.config/Yubico/u2f_keys"
@@ -91,7 +94,7 @@
     group: wheel
     mode: "0400"
   become: true
-  when: sudo_yubikey_active
+  when: sudo_yubikey_active and not (ansible_check_mode and sudo_yubico_dir is changed)
 
 # Copy pam_u2f.so and every transitive non-system Homebrew dylib into root-owned
 # /usr/local/lib/pam so sudo never loads a user-writable Mach-O binary.
