@@ -1,7 +1,8 @@
 ---
 # agency — Vendor-agnostic autonomous software-agency harness integration (opt-in).
-# Links canonical groundhog-agency skills (spec, next, handoff) into Claude Code,
-# Antigravity, and Codex, and installs ~/.local/bin/agency-{install,dash,gtq,report,kb}.
+# Delegates user skill installation (`agency-*` prefixed copies across Claude Code,
+# Antigravity, and Codex) to `install.py --link-skills`, and installs
+# ~/.local/bin/agency-{install,dash,gtq,report,kb}.
 
 - name: Check that agency_repo_dir is configured and present
   ansible.builtin.stat:
@@ -36,40 +37,12 @@
     - {name: agency-report, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: "report"}
     - {name: agency-kb, script: "{{ agency_repo_dir }}/harness/.claude/hooks/kb.py", extra: ""}
 
-- name: Ensure user agent skills directories exist for groundhog-agency skills
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    mode: "0755"
-  loop:
-    - "{{ home_dir }}/.claude/skills"
-    - "{{ home_dir }}/.gemini/antigravity/skills"
-    - "{{ home_dir }}/.gemini/config/skills"
-    - "{{ home_dir }}/.codex/skills"
-
-- name: Link canonical agency skills into Claude, Antigravity, and Codex
-  ansible.builtin.file:
-    src: "{{ agency_repo_dir }}/harness/core/skills/{{ item[1] }}"
-    dest: "{{ item[0] }}/agency-{{ item[1] }}"
-    state: link
-    force: true
-  loop: "{{ agency_skill_dirs | product(agency_skill_names) | list }}"
-  vars:
-    agency_skill_dirs:
-      - "{{ home_dir }}/.claude/skills"
-      - "{{ home_dir }}/.gemini/antigravity/skills"
-      - "{{ home_dir }}/.gemini/config/skills"
-      - "{{ home_dir }}/.codex/skills"
-    agency_skill_names:
-      - spec
-      - next
-      - next-all
-      - full-auto
-      - architect
-      - frontend-design
-      - research
-      - retro
-      - handoff
+- name: Install prefixed agency skills via groundhog-agency --link-skills
+  ansible.builtin.command:
+    argv: "{{ ['python3', agency_repo_dir ~ '/install.py', '--link-skills'] + (['--dry-run'] if ansible_check_mode else []) }}"
+  register: agency_link_skills
+  check_mode: false
+  changed_when: not ansible_check_mode
 
 - name: Check if private custom/ overlay exists for agency knowledge base
   ansible.builtin.stat:

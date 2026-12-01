@@ -58,13 +58,13 @@ Groundhog splits state cleanly across three layers:
 ### D. Enable an optional Groundhog feature flag
 Set the flag in `custom/config.yml` (or `ansible/vars/config.yml`):
 - `claude_code_enabled: true` — Seatbelt sandbox (`sandbox.filesystem.denyRead`) + widened deny rules (including `~/.config/groundhog/**`) + `ruff` hook + `skills/groundhog` link into `~/.claude/skills`
-- `antigravity_enabled: true` — templated `trustedWorkspaces` + `skills/groundhog` links into `~/.gemini/antigravity/skills` and `~/.gemini/config/skills`
-- `codex_enabled: true` — hardened `~/.codex/config.toml` scaffold (`workspace-write`, no network, `core` env policy) + `skills/groundhog` link into `~/.codex/skills`
-- `agent_git_enabled: true` — 1-hour single-repo `agent-git`/`agent-gh` GitHub App broker, dedicated signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`), and `skills/agent-git` links into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`
-- `agency_enabled: true` — links all 9 `groundhog-agency` skills (`/spec`, `/next`, `/next-all`, `/full-auto`, `/architect`, `/frontend-design`, `/research`, `/retro`, `/handoff`) into `~/.claude/skills`, `~/.gemini/antigravity/skills`, `~/.gemini/config/skills`, and `~/.codex/skills`, installs `agency-{install,dash,report,kb,gtq}` wrappers, and symlinks `~/.agency-kb` into `custom/agency-kb/`
+- `antigravity_enabled: true` — templated `trustedWorkspaces` + `skills/groundhog` link into `~/.gemini/config/skills` (cleaning legacy `~/.gemini/antigravity/skills/groundhog` links)
+- `codex_enabled: true` — hardened `~/.codex/config.toml` scaffold (`workspace-write`, no network, `core` env policy) + `skills/groundhog` link into `~/.agents/skills` (cleaning legacy `~/.codex/skills/groundhog` links)
+- `agent_git_enabled: true` — 1-hour single-repo `agent-git`/`agent-gh` GitHub App broker, dedicated signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`), `skills/agent-git` links into `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills` (plus legacy cleanup)
+- `agency_enabled: true` — delegates to `groundhog-agency/install.py --link-skills` (`agency-*` copies across `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills`, including `researcher` support and `--required-check` auto-merge readiness), installs `agency-{install,dash,report,kb,gtq}` wrappers, and symlinks `~/.agency-kb` into `custom/agency-kb/`
 - `remote_login_enabled: true` — hardened `sshd` (`050-hardening.conf`, ML-KEM-768 PQC) + Mosh
 - `yubikey_enabled: true` — FIDO2 `pam_u2f` sudo auth (stages root-owned `/usr/local/lib/pam/pam_u2f.so` + relocated Homebrew dylibs and `/etc/Yubico/u2f_keys` `0400`)
-- `immurok_enabled: true` — immurok fingerprint key sudo auth
+- `immurok_enabled: true` — pins `immurok` defaults (SSH agent/Quick Fill off, password fill/authorization on) and gates `pam_immurok` in `sudo_local` and `/etc/pam.d/authorization` on strong-key auth
 
 ### Adopting Groundhog on an Existing Mac (Agent-Guided)
 When a user already has a configured Mac and wants to adopt Groundhog safely without breaking their setup:

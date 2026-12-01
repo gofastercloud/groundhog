@@ -192,6 +192,15 @@ assert_contains "$DEFAULT_VARS" 'agent_git_enabled: false'
 assert_contains "$DEFAULT_VARS" 'agency_enabled: false'
 [[ -f "$ROOT/ansible/roles/agency/tasks/main.yml" ]] || fail "missing ansible/roles/agency/tasks/main.yml"
 assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-gtq, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: ""}'
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" "agency_repo_dir ~ '/install.py', '--link-skills'"
+assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '/.gemini/antigravity/skills'
+assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '/.codex/skills'
+assert_contains "$ROOT/ansible/roles/antigravity/tasks/main.yml" 'dest: "{{ home_dir }}/.gemini/config/skills/groundhog"'
+assert_contains "$ROOT/ansible/roles/antigravity/tasks/main.yml" 'Remove legacy Groundhog symlink from ~/.gemini/antigravity/skills'
+assert_contains "$ROOT/ansible/roles/codex/tasks/main.yml" 'dest: "{{ home_dir }}/.agents/skills/groundhog"'
+assert_contains "$ROOT/ansible/roles/codex/tasks/main.yml" 'Remove legacy Groundhog symlink from ~/.codex/skills'
+assert_contains "$ROOT/ansible/roles/agent_git/tasks/main.yml" '{{ home_dir }}/.agents/skills'
+assert_contains "$ROOT/ansible/roles/agent_git/tasks/main.yml" 'Remove legacy agent-git symlinks from retired skill directories'
 CLAUDE_TEMPLATE="$ROOT/ansible/roles/claude_code/templates/baseline-settings.json.j2"
 assert_contains "$CLAUDE_TEMPLATE" '"allowUnsandboxedCommands": false'
 assert_contains "$CLAUDE_TEMPLATE" '"denyRead": ['
