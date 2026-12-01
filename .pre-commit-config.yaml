@@ -33,6 +33,7 @@ repos:
         entry: ruff check
         language: system
         types: [python]
+        exclude: '^(\.agents|\.claude)/'
         stages: [pre-commit]
 
       - id: ruff-format
@@ -40,6 +41,7 @@ repos:
         entry: ruff format --check
         language: system
         types: [python]
+        exclude: '^(\.agents|\.claude)/'
         stages: [pre-commit]
 
       - id: ty-check
