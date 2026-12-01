@@ -121,7 +121,7 @@ if ioreg -p IOUSB -l 2>/dev/null | grep -qi "YubiKey"; then
   fi
 fi
 
-"${DOTFILES_DIR}/groundhog" ansible "${ANSIBLE_ARGS[@]}"
+"${DOTFILES_DIR}/groundhog" ansible ${ANSIBLE_ARGS[@]+"${ANSIBLE_ARGS[@]}"}
 
 echo
 echo "==> Done. Log out and back in for all macOS defaults to take effect."
