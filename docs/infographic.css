@@ -1,0 +1,166 @@
+/* Groundhog Agency Infographic Starter Module — consumes tokens from style.css */
+.agency-shell {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--border);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  overflow: hidden;
+}
+
+.agency-stages {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+}
+
+.agency-stage {
+  background: var(--surface);
+  border: none;
+  padding: 1.05rem 0.95rem;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  transition: background-color 0.15s ease;
+}
+
+.agency-stage:hover {
+  background: var(--surface-2);
+}
+
+.agency-stage.active {
+  background: var(--surface-2);
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.stage-step {
+  font-family: var(--font-mono);
+  color: var(--peach);
+  font-weight: 600;
+}
+
+.stage-cmd {
+  font-family: var(--font-mono);
+  color: var(--accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stage-label {
+  color: var(--muted);
+}
+
+.agency-detail {
+  background: var(--bg);
+  padding: 1.5rem 1.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: 1.75rem;
+  align-items: start;
+}
+
+.agency-detail-copy {
+  min-width: 0;
+}
+
+.agency-detail-copy h3 {
+  margin: 0 0 0.45rem;
+  font-size: var(--fs-heading);
+  line-height: 1.25;
+}
+
+.agency-detail-copy p {
+  margin: 0 0 0.95rem;
+  color: var(--subtext1, #bac2de);
+}
+
+.agency-guardrail {
+  margin: 0;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--green);
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.agency-detail-cmd {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1rem;
+  font-family: var(--font-mono);
+  color: var(--text);
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.agency-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  background: var(--surface);
+}
+
+.agency-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.agency-specs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+}
+
+.agency-spec-cell {
+  background: var(--surface);
+  padding: 1.25rem 1.4rem;
+  min-width: 0;
+}
+
+.agency-spec-cell h3 {
+  margin: 0 0 0.35rem;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.agency-spec-cell p {
+  margin: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 960px) {
+  .agency-stages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .agency-detail,
+  .agency-specs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .agency-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .agency-detail {
+    padding: 1.25rem;
+  }
+}
