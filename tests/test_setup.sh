@@ -326,6 +326,8 @@ done < <(grep -Eo '^[a-z0-9_]+_enabled:' "$DEFAULT_VARS" | tr -d ':')
 assert_contains "$ROOT/scripts/vm_test.sh" '${TAG_ARGS[@]+"${TAG_ARGS[@]}"}'
 assert_not_contains "$ROOT/scripts/vm_test.sh" "' _ \"\${TAG_ARGS[@]}\""
 assert_contains "$ROOT/scripts/vm_test.sh" 'PASSED=true'
+assert_contains "$ROOT/ansible/bootstrap.sh" '${ANSIBLE_ARGS[@]+"${ANSIBLE_ARGS[@]}"}'
+assert_not_contains "$ROOT/ansible/bootstrap.sh" 'ansible "${ANSIBLE_ARGS[@]}"'
 [[ -x "$ROOT/scripts/agent-box.sh" ]] || fail "scripts/agent-box.sh must be executable"
 [[ -f "$ROOT/scripts/agent-box/Dockerfile" ]] || fail "missing scripts/agent-box/Dockerfile"
 bash -n "$GROUNDHOG_BIN"
