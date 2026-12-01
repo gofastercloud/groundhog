@@ -2,6 +2,8 @@
 # Personal, hardware-specific, cloud/AI, and Mac App Store packages belong in
 # custom/Brewfile (private overlay) or homebrew/.Brewfile.local (per-machine).
 
+tap "openai/tools"
+
 # ── Shell & terminal ─────────────────────────────────────────────────
 brew "atuin"                        # Smart shell history
 brew "carapace"                     # Multi-shell completions (nushell)
@@ -59,6 +61,7 @@ brew "uv"                           # Fast Python package manager
 brew "ansible"                      # Automation and configuration management
 brew "ansible-lint"                 # Ansible linting
 brew "hadolint"                     # Dockerfile linter
+brew "openai/tools/tart"            # macOS VM runner (used by make vm-test)
 brew "osv-scanner"                  # Dependency vulnerability scanner
 brew "shellcheck"                   # Shell script linting
 brew "yamllint"                     # YAML linting
