@@ -19,6 +19,11 @@
       agency_enabled is true, but agency_repo_dir ('{{ agency_repo_dir }}') does not
       contain install.py. Clone groundhog-agency and set agency_repo_dir in custom/config.yml.
 
+- name: Check if private custom/ overlay exists for agency knowledge base
+  ansible.builtin.stat:
+    path: "{{ dotfiles_dir }}/custom"
+  register: agency_custom_dir
+
 - name: Ensure ~/.local/bin exists for agency wrappers
   ansible.builtin.file:
     path: "{{ home_dir }}/.local/bin"
@@ -35,7 +40,12 @@
     - {name: agency-dash, script: "{{ agency_repo_dir }}/harness/.claude/hooks/dash.py", extra: ""}
     - {name: agency-gtq, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: ""}
     - {name: agency-report, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: "report"}
-    - {name: agency-kb, script: "{{ agency_repo_dir }}/harness/.claude/hooks/kb.py", extra: ""}
+    - name: agency-kb
+      script: "{{ agency_repo_dir }}/harness/.claude/hooks/kb.py"
+      extra: ""
+      env_kb_dir: >-
+        {{ (dotfiles_dir ~ '/custom/agency-kb')
+        if (agency_custom_dir.stat.isdir | default(false)) else '' }}
 
 - name: Install prefixed agency skills via groundhog-agency --link-skills
   ansible.builtin.command:
@@ -43,11 +53,6 @@
   register: agency_link_skills
   check_mode: false
   changed_when: not ansible_check_mode
-
-- name: Check if private custom/ overlay exists for agency knowledge base
-  ansible.builtin.stat:
-    path: "{{ dotfiles_dir }}/custom"
-  register: agency_custom_dir
 
 - name: Check existing ~/.agency-kb state before linking
   ansible.builtin.stat:
