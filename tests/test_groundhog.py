@@ -920,3 +920,215 @@ def test_sshd_hardening_template_includes_keepalives_and_acceptenv() -> None:
     assert "AcceptEnv LANG LC_* MOBILE" in template
     assert "ClientAliveInterval 30" in template
     assert "ClientAliveCountMax 3" in template
+
+
+def test_dev_tools_installs_mobile_tmux_with_0755() -> None:
+    tasks = (REPO_ROOT / "ansible" / "roles" / "dev_tools" / "tasks" / "main.yml").read_text(
+        encoding="utf-8"
+    )
+    match = re.search(
+        r"-\s+name:[^\n]*mobile[^\n]*\n"
+        r"\s+ansible\.builtin\.template:\n"
+        r"(?:\s+(?:dest|mode|src):[^\n]+\n){3}",
+        tasks,
+        flags=re.IGNORECASE,
+    )
+    assert match is not None, "dev_tools/tasks/main.yml must install mobile-tmux via template"
+    block = match.group(0)
+    assert 'dest: "{{ home_dir }}/.local/bin/mobile-tmux"' in block
+    assert 'mode: "0755"' in block
+    assert "src: mobile-tmux.j2" in block
+
+
+def test_mobile_tmux_launcher_grouped_session_and_fallback(tmp_path: Path) -> None:
+    template = REPO_ROOT / "ansible" / "roles" / "dev_tools" / "templates" / "mobile-tmux.j2"
+    assert template.is_file()
+
+    launcher = tmp_path / "mobile-tmux"
+    launcher.write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
+    launcher.chmod(0o755)
+
+    # 1) When main does not exist, creates main detached then attaches grouped mobile-<pid>
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    log_file = tmp_path / "tmux.log"
+    fake_tmux = fake_bin / "tmux"
+    fake_tmux.write_text(
+        "#!/bin/sh\n"
+        'printf "ENV:%s:%s:%s ARGS:%s\\n" '
+        '"${MOBILE:-}" "${CLAUDE_CODE_NO_FLICKER:-}" "${CLAUDE_CODE_TMUX_TRUECOLOR:-}" '
+        f'"$*" >> "{log_file}"\n'
+        'if [ "$1" = "has-session" ]; then\n'
+        '  exit "${FAKE_HAS_SESSION_RC:-1}"\n'
+        "fi\n"
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    fake_tmux.chmod(0o755)
+
+    base_path = f"{fake_bin}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+    res = subprocess.run(
+        [str(launcher)],
+        env={"HOME": str(tmp_path), "PATH": base_path, "FAKE_HAS_SESSION_RC": "1"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stderr
+    lines = log_file.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 3
+    assert lines[0] == "ENV:1:1:1 ARGS:has-session -t main"
+    assert lines[1] == "ENV:1:1:1 ARGS:new-session -d -s main"
+    assert re.fullmatch(
+        r"ENV:1:1:1 ARGS:new-session -t main -s mobile-\d+ ; set-option destroy-unattached on",
+        lines[2],
+    )
+
+    # 2) When main already exists, skips detached creation and attaches grouped session
+    log_file.unlink()
+    res_existing = subprocess.run(
+        [str(launcher)],
+        env={"HOME": str(tmp_path), "PATH": base_path, "FAKE_HAS_SESSION_RC": "0"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_existing.returncode == 0, res_existing.stderr
+    existing_lines = log_file.read_text(encoding="utf-8").splitlines()
+    assert len(existing_lines) == 2
+    assert existing_lines[0] == "ENV:1:1:1 ARGS:has-session -t main"
+    assert re.fullmatch(
+        r"ENV:1:1:1 ARGS:new-session -t main -s mobile-\d+ ; set-option destroy-unattached on",
+        existing_lines[1],
+    )
+
+    # 3) When tmux is unavailable, falls back to ~/.local/bin/interactive-shell
+    local_bin = tmp_path / ".local" / "bin"
+    local_bin.mkdir(parents=True)
+    fake_shell = local_bin / "interactive-shell"
+    fake_shell.write_text(
+        "#!/bin/sh\n"
+        'printf "FALLBACK:%s:%s:%s\\n" '
+        '"${MOBILE:-}" "${CLAUDE_CODE_NO_FLICKER:-}" "${CLAUDE_CODE_TMUX_TRUECOLOR:-}"\n',
+        encoding="utf-8",
+    )
+    fake_shell.chmod(0o755)
+
+    zsh_bin = shutil.which("zsh")
+    assert zsh_bin is not None
+    fallback = subprocess.run(
+        [
+            zsh_bin,
+            "-c",
+            'command() { if [ "$1" = "-v" ] && [ "$2" = "tmux" ]; then return 1; fi; '
+            'builtin command "$@"; }; . "$1"',
+            "_",
+            str(launcher),
+        ],
+        env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert fallback.returncode == 0, fallback.stderr
+    assert fallback.stdout.strip() == "FALLBACK:1:1:1"
+
+
+def test_zshrc_remote_auto_attach_guards(tmp_path: Path) -> None:
+    import pty
+
+    zsh_bin = shutil.which("zsh")
+    assert zsh_bin is not None, "zsh executable is required"
+    zdotdir = REPO_ROOT / "zsh"
+
+    local_bin = tmp_path / ".local" / "bin"
+    local_bin.mkdir(parents=True)
+    marker = local_bin / "mobile-tmux"
+    marker.write_text(
+        "#!/bin/sh\n"
+        'printf "MOBILE_TMUX_EXEC:%s:%s:%s\\n" '
+        '"${MOBILE:-}" "${CLAUDE_CODE_NO_FLICKER:-}" "${CLAUDE_CODE_TMUX_TRUECOLOR:-}"\n',
+        encoding="utf-8",
+    )
+    marker.chmod(0o755)
+
+    def _run_interactive_pty(extra_env: dict[str, str]) -> str:
+        master_fd, slave_fd = pty.openpty()
+        env = {
+            "HOME": str(tmp_path),
+            "ZDOTDIR": str(zdotdir),
+            "PATH": "/usr/bin:/bin",
+            "TERM": "xterm-256color",
+            **extra_env,
+        }
+        try:
+            proc = subprocess.Popen(
+                [
+                    zsh_bin,
+                    "-i",
+                    "-c",
+                    'printf "ZSH_STAYED:%s:%s:%s\\n" '
+                    '"${MOBILE:-}" "${CLAUDE_CODE_NO_FLICKER:-}" "${CLAUDE_CODE_TMUX_TRUECOLOR:-}"',
+                ],
+                stdin=slave_fd,
+                stdout=slave_fd,
+                stderr=slave_fd,
+                env=env,
+                close_fds=True,
+            )
+            os.close(slave_fd)
+            chunks: list[bytes] = []
+            while True:
+                try:
+                    data = os.read(master_fd, 4096)
+                except OSError:
+                    break
+                if not data:
+                    break
+                chunks.append(data)
+            proc.wait(timeout=10)
+            assert proc.returncode == 0
+            return b"".join(chunks).decode("utf-8", errors="replace")
+        finally:
+            os.close(master_fd)
+
+    # Interactive SSH TTY with no TMUX and no NO_TMUX -> execs mobile-tmux
+    ssh_out = _run_interactive_pty({"SSH_CONNECTION": "100.64.0.1 54321 100.64.0.2 22"})
+    assert "MOBILE_TMUX_EXEC:" in ssh_out
+    assert "ZSH_STAYED:" not in ssh_out
+
+    # NO_TMUX=1 bypasses mobile-tmux
+    no_tmux_out = _run_interactive_pty(
+        {"SSH_CONNECTION": "100.64.0.1 54321 100.64.0.2 22", "NO_TMUX": "1"}
+    )
+    assert "ZSH_STAYED:" in no_tmux_out
+    assert "MOBILE_TMUX_EXEC:" not in no_tmux_out
+
+    # Existing $TMUX bypasses mobile-tmux
+    in_tmux_out = _run_interactive_pty(
+        {"SSH_CONNECTION": "100.64.0.1 54321 100.64.0.2 22", "TMUX": "/tmp/tmux-501/default,1,0"}
+    )
+    assert "ZSH_STAYED:" in in_tmux_out
+    assert "MOBILE_TMUX_EXEC:" not in in_tmux_out
+
+    # MOBILE=1 with NO_TMUX=1 exports Claude Code tmux/no-flicker flags without execing
+    mobile_env_out = _run_interactive_pty({"MOBILE": "1", "NO_TMUX": "1"})
+    assert "ZSH_STAYED:1:1:1" in mobile_env_out
+    assert "MOBILE_TMUX_EXEC:" not in mobile_env_out
+
+    # Non-interactive shell with SSH_CONNECTION does not exec mobile-tmux
+    non_interactive = subprocess.run(
+        [zsh_bin, "-c", 'printf "NON_INTERACTIVE_OK\\n"'],
+        env={
+            "HOME": str(tmp_path),
+            "ZDOTDIR": str(zdotdir),
+            "PATH": "/usr/bin:/bin",
+            "SSH_CONNECTION": "100.64.0.1 54321 100.64.0.2 22",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert non_interactive.returncode == 0
+    assert non_interactive.stdout.strip() == "NON_INTERACTIVE_OK"
+    assert "MOBILE_TMUX_EXEC:" not in non_interactive.stdout

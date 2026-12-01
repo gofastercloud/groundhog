@@ -118,6 +118,12 @@
     mode: "0755"
     src: ghostty-tmux.j2
 
+- name: Install mobile tmux grouped session launcher
+  ansible.builtin.template:
+    dest: "{{ home_dir }}/.local/bin/mobile-tmux"
+    mode: "0755"
+    src: mobile-tmux.j2
+
 - name: Link hardened agent-box CLI into ~/.local/bin
   ansible.builtin.file:
     src: "{{ dotfiles_dir }}/scripts/agent-box.sh"

@@ -1,0 +1,40 @@
+#!/bin/zsh
+
+set -eu
+
+# Ensure Homebrew bin directories are on PATH for non-login/mobile sessions.
+case ":${PATH:-}:" in
+  *:/opt/homebrew/bin:*) ;;
+  *)
+    if [ -d /opt/homebrew/bin ]; then
+      PATH="/opt/homebrew/bin:${PATH:-}"
+    fi
+    ;;
+esac
+case ":${PATH:-}:" in
+  *:/usr/local/bin:*) ;;
+  *)
+    if [ -d /usr/local/bin ]; then
+      PATH="/usr/local/bin:${PATH:-}"
+    fi
+    ;;
+esac
+export PATH
+
+export MOBILE=1
+export CLAUDE_CODE_NO_FLICKER=1
+export CLAUDE_CODE_TMUX_TRUECOLOR=1
+
+shell_cmd="$HOME/.local/bin/interactive-shell"
+[ -x "$shell_cmd" ] || shell_cmd="${SHELL:-/bin/zsh}"
+
+if [ -n "${TMUX:-}" ]; then
+  exec "$shell_cmd" -l
+fi
+
+if command -v tmux >/dev/null 2>&1; then
+  tmux has-session -t main 2>/dev/null || tmux new-session -d -s main
+  exec tmux new-session -t main -s "mobile-$$" \; set-option destroy-unattached on
+fi
+
+exec "$shell_cmd" -l

@@ -332,3 +332,17 @@ def test_managed_bin_names_includes_agency_gtq_and_clean_removes_it(
 
     assert cmd_clean(paths, dry_run=False) == 0
     assert not gtq_bin.exists()
+
+
+def test_managed_bin_names_includes_mobile_tmux_and_clean_removes_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert "mobile-tmux" in MANAGED_BIN_NAMES
+    paths = _make_fake_repo(tmp_path)
+    paths.local_bin_dir.mkdir(parents=True)
+    mobile_bin = paths.local_bin_dir / "mobile-tmux"
+    mobile_bin.write_text("#!/bin/zsh\n# Managed by Groundhog\n", encoding="utf-8")
+    monkeypatch.setattr("groundhog.adopt.cmd_unlink", lambda _: 0)
+
+    assert cmd_clean(paths, dry_run=False) == 0
+    assert not mobile_bin.exists()

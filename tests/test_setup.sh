@@ -54,6 +54,7 @@ ZSHENV="$ROOT/zsh/.zshenv"
 ZSHRC="$ROOT/zsh/.zshrc"
 GHOSTTY_CONFIG="$ROOT/ghostty/.config/ghostty/config"
 LAUNCHER_TEMPLATE="$ROOT/ansible/roles/dev_tools/templates/ghostty-tmux.j2"
+MOBILE_LAUNCHER_TEMPLATE="$ROOT/ansible/roles/dev_tools/templates/mobile-tmux.j2"
 GROUNDHOG_BIN="$ROOT/groundhog"
 DOTFILES_SHIM="$ROOT/dotfiles.sh"
 HOMEBREW_ROLE="$ROOT/ansible/roles/homebrew/tasks/main.yml"
@@ -144,6 +145,22 @@ assert_not_contains "$VSCODE_SETTINGS" 'chatgpt.'
 assert_contains "$ROOT/lazygit/.config/lazygit/config.yml" 'delta --dark --paging=never'
 assert_contains "$LAUNCHER_TEMPLATE" 'PATH="/opt/homebrew/bin:${PATH:-}"'
 assert_not_contains "$LAUNCHER_TEMPLATE" 'sesh connect main'
+[[ -f "$MOBILE_LAUNCHER_TEMPLATE" ]] || fail "missing $MOBILE_LAUNCHER_TEMPLATE"
+assert_contains "$MOBILE_LAUNCHER_TEMPLATE" '/opt/homebrew/bin'
+assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'export MOBILE=1'
+assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'export CLAUDE_CODE_NO_FLICKER=1'
+assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'export CLAUDE_CODE_TMUX_TRUECOLOR=1'
+assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'tmux has-session -t main'
+assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'tmux new-session -d -s main'
+assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'tmux new-session -t main -s "mobile-$$"'
+assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'destroy-unattached on'
+assert_contains "$DEV_TOOLS_ROLE" 'dest: "{{ home_dir }}/.local/bin/mobile-tmux"'
+assert_contains "$DEV_TOOLS_ROLE" 'src: mobile-tmux.j2'
+assert_contains "$ZSHRC" 'mosh-server'
+assert_contains "$ZSHRC" 'CLAUDE_CODE_NO_FLICKER=1'
+assert_contains "$ZSHRC" 'CLAUDE_CODE_TMUX_TRUECOLOR=1'
+assert_contains "$ZSHRC" 'NO_TMUX'
+assert_contains "$ZSHRC" 'exec "$HOME/.local/bin/mobile-tmux"'
 
 # CLI, stow, gitignore & supply-chain guards
 [[ -x "$GROUNDHOG_BIN" ]] || fail "groundhog launcher must be executable"
@@ -407,6 +424,10 @@ assert_contains "$NU_DIR/config.nu" 'const MISE_MODULE ='
 assert_contains "$NU_DIR/autoload/utils.nu" 'def cplast'
 zsh -n "$SHELL_LAUNCHER"
 zsh -n "$LAUNCHER_TEMPLATE"
+zsh -n "$MOBILE_LAUNCHER_TEMPLATE"
+if command -v shellcheck >/dev/null; then
+    shellcheck -s sh "$MOBILE_LAUNCHER_TEMPLATE" || fail "mobile-tmux.j2 failed shellcheck"
+fi
 if command -v nu >/dev/null; then
     "$ROOT/tests/nu_startup_check.sh" "$NU_DIR" || fail "nushell config does not load cleanly"
 fi
