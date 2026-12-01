@@ -49,7 +49,8 @@ window-save-state = never
 # Start every Ghostty surface (first window included) in the shared tmux session.
 # Use `shell:` so $HOME expands portably without hardcoding a username; the wrapper
 # keeps non-Ghostty shells and nested tmux sessions untouched.
-command = shell:exec "$HOME/.local/bin/ghostty-tmux"
+# No leading `exec`: Ghostty already runs shell: commands as `bash -c "exec -l ..."`.
+command = shell:"$HOME/.local/bin/ghostty-tmux"
 
 ########################
 # Keybinds
