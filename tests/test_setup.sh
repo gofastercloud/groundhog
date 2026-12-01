@@ -323,6 +323,9 @@ done < <(grep -Eo '^[a-z0-9_]+_enabled:' "$DEFAULT_VARS" | tr -d ':')
 
 # Shell syntax checks
 [[ -x "$ROOT/scripts/vm_test.sh" ]] || fail "scripts/vm_test.sh must be executable"
+assert_contains "$ROOT/scripts/vm_test.sh" '${TAG_ARGS[@]+"${TAG_ARGS[@]}"}'
+assert_not_contains "$ROOT/scripts/vm_test.sh" "' _ \"\${TAG_ARGS[@]}\""
+assert_contains "$ROOT/scripts/vm_test.sh" 'PASSED=true'
 [[ -x "$ROOT/scripts/agent-box.sh" ]] || fail "scripts/agent-box.sh must be executable"
 [[ -f "$ROOT/scripts/agent-box/Dockerfile" ]] || fail "missing scripts/agent-box/Dockerfile"
 bash -n "$GROUNDHOG_BIN"

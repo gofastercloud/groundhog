@@ -26,6 +26,7 @@ VM_CPUS="${GROUNDHOG_VM_CPUS:-4}"
 VM_MEM="${GROUNDHOG_VM_MEM:-8192}"
 VM_TAGS="${VM_TAGS:-}"
 KEEP_VM=false
+PASSED=false
 VM_PID=""
 
 while [[ $# -gt 0 ]]; do
@@ -64,12 +65,15 @@ VM_LOG="${LOG_DIR}/${VM_NAME}.log"
 
 cleanup() {
   local rc=$?
+  if [[ "$rc" -eq 0 && "$PASSED" != "true" ]]; then
+    rc=1
+  fi
   if [[ "$KEEP_VM" == "true" ]]; then
     echo
     echo "==> Keeping VM '$VM_NAME' (--keep). Inspect with: tart exec $VM_NAME zsh"
     echo "    Delete later with: tart stop $VM_NAME && tart delete $VM_NAME"
     echo "    VM log: $VM_LOG"
-    return "$rc"
+    exit "$rc"
   fi
   echo
   echo "==> Cleaning up disposable VM '$VM_NAME'..."
@@ -83,7 +87,7 @@ cleanup() {
   else
     rm -rf "$LOG_DIR"
   fi
-  return "$rc"
+  exit "$rc"
 }
 trap cleanup EXIT INT TERM
 
@@ -146,7 +150,7 @@ tart exec "$VM_NAME" bash -euo pipefail -c '
   eval "$(/opt/homebrew/bin/brew shellenv 2>/dev/null || /usr/local/bin/brew shellenv 2>/dev/null || true)"
   cd "$HOME/groundhog"
   bash ansible/bootstrap.sh "$@"
-' _ "${TAG_ARGS[@]}"
+' _ ${TAG_ARGS[@]+"${TAG_ARGS[@]}"}
 
 echo
 echo "==> Pass 2: Idempotency check (second Ansible run)..."
@@ -154,7 +158,7 @@ tart exec "$VM_NAME" bash -euo pipefail -c '
   eval "$(/opt/homebrew/bin/brew shellenv 2>/dev/null || /usr/local/bin/brew shellenv 2>/dev/null || true)"
   cd "$HOME/groundhog"
   ./groundhog ansible "$@"
-' _ "${TAG_ARGS[@]}"
+' _ ${TAG_ARGS[@]+"${TAG_ARGS[@]}"}
 
 echo
 echo "==> Pass 3: In-VM status & verification..."
@@ -169,5 +173,6 @@ tart exec "$VM_NAME" bash -euo pipefail -c '
   ALLOW_SKIP="$1" make verify
 ' _ "$ALLOW_SKIP_VAL"
 
+PASSED=true
 echo
 echo "==> Tart VM end-to-end test passed!"
