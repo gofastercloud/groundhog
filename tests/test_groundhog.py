@@ -695,7 +695,8 @@ def test_docs_index_mounts_roots_and_has_no_broken_local_links() -> None:
     inspector.feed(index_html)
 
     assert "demo-root" in inspector.ids
-    assert "agency-infographic-root" in inspector.ids
+    assert "agency-companion" in inspector.ids
+    assert "https://gofastercloud.github.io/groundhog-agency/" in index_html
 
     local_targets: list[str] = []
     for _attr, raw in inspector.links:
@@ -712,16 +713,17 @@ def test_docs_index_mounts_roots_and_has_no_broken_local_links() -> None:
     for expected in (
         "style.css",
         "demos.css",
-        "infographic.css",
         "app.js",
         "images/groundhog-logo.jpg",
+        "assets/demos/groundhog-showcase.mp4",
+        "assets/demos/groundhog-showcase.webm",
+        "assets/demos/groundhog-showcase.vtt",
     ):
         assert expected in local_targets
 
     app_js = (docs_dir / "app.js").read_text(encoding="utf-8")
     imports = re.findall(r"""from\s+['"](\./[^'"]+)['"]""", app_js)
     assert "./demos.js" in imports
-    assert "./infographic.js" in imports
     for rel_import in imports:
         resolved = (docs_dir / rel_import).resolve()
         assert resolved.is_relative_to(docs_dir.resolve()), f"Import escapes docs/: {rel_import}"
@@ -759,56 +761,17 @@ def test_docs_demos_defines_six_scenes_and_reduced_motion() -> None:
     assert "@media (prefers-reduced-motion: reduce)" in demos_css
 
 
-def test_docs_infographic_defines_six_stages_retry_mode_and_vendors() -> None:
-    infographic_js = (REPO_ROOT / "docs" / "infographic.js").read_text(encoding="utf-8")
+def test_docs_narrated_showcase_assets_are_valid() -> None:
+    demos_dir = REPO_ROOT / "docs" / "assets" / "demos"
+    mp4 = demos_dir / "groundhog-showcase.mp4"
+    webm = demos_dir / "groundhog-showcase.webm"
+    poster = demos_dir / "groundhog-showcase.png"
+    vtt = demos_dir / "groundhog-showcase.vtt"
 
-    stages_match = re.search(
-        r"const STAGES = \[(?P<body>.*?)\n\];",
-        infographic_js,
-        flags=re.DOTALL,
-    )
-    assert stages_match is not None, "STAGES array not found in docs/infographic.js"
-    stages_body = stages_match.group("body")
-
-    stage_ids = re.findall(r"^    id:\s*'([^']+)'", stages_body, flags=re.MULTILINE)
-    assert stage_ids == [
-        "spec-kb",
-        "sync-pick-pack",
-        "parallel-implementers",
-        "zero-token-precheck",
-        "fresh-reviewer",
-        "ship-retro-handoff",
-    ]
-    stage_steps = re.findall(r"^    step:\s*'(\d{2})'", stages_body, flags=re.MULTILINE)
-    assert stage_steps == ["01", "02", "03", "04", "05", "06"]
-
-    # Retry-loop mode wiring
-    assert "const RETRY_TOUR =" in infographic_js
-    assert 'data-scenario="happy"' in infographic_js
-    assert 'data-scenario="retry"' in infographic_js
-    assert "retrySummary:" in infographic_js
-    assert 'data-edge="retry"' in infographic_js
-
-    # 3-vendor switcher
-    vendors_match = re.search(
-        r"const VENDORS = \[(?P<body>.*?)\n\];",
-        infographic_js,
-        flags=re.DOTALL,
-    )
-    assert vendors_match is not None, "VENDORS array not found in docs/infographic.js"
-    vendor_pairs = re.findall(
-        r"\{\s*id:\s*'([^']+)',\s*label:\s*'([^']+)'\s*\}",
-        vendors_match.group("body"),
-    )
-    assert vendor_pairs == [
-        ("claude", "Claude Code"),
-        ("antigravity", "Antigravity"),
-        ("codex", "Codex"),
-    ]
-    for vendor_id, _label in vendor_pairs:
-        assert len(re.findall(rf"^      {vendor_id}:\s*\{{", stages_body, flags=re.MULTILINE)) == 6
-    assert "ag-vendor-tab" in infographic_js
-    assert "data-vendor=" in infographic_js
+    assert b"ftyp" in mp4.read_bytes()[:16]
+    assert webm.read_bytes()[:4] == b"\x1a\x45\xdf\xa3"
+    assert poster.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+    assert vtt.read_text(encoding="utf-8").startswith("WEBVTT")
 
 
 def test_docs_contains_no_personal_user_paths() -> None:

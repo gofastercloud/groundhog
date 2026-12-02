@@ -85,6 +85,7 @@ assert_manifest_entry "$BREWFILE" brew ast-grep
 assert_manifest_entry "$BREWFILE" brew difftastic
 assert_manifest_entry "$BREWFILE" brew typescript-language-server
 assert_manifest_entry "$BREWFILE" brew sesh
+assert_contains "$BREWFILE" 'tap "openai/tools", trusted: true'
 assert_manifest_entry "$BREWFILE" cask secretive
 assert_manifest_entry "$BREWFILE" cask betterdisplay
 assert_manifest_entry "$BREWFILE" cask orbstack
@@ -262,16 +263,15 @@ assert_contains "$ROOT/skills/agent-git/SKILL.md" 'name: agent-git'
 [[ -f "$ROOT/docs/style.css" ]] || fail "missing docs/style.css"
 [[ -f "$ROOT/docs/demos.js" ]] || fail "missing docs/demos.js"
 [[ -f "$ROOT/docs/demos.css" ]] || fail "missing docs/demos.css"
-[[ -f "$ROOT/docs/infographic.js" ]] || fail "missing docs/infographic.js"
-[[ -f "$ROOT/docs/infographic.css" ]] || fail "missing docs/infographic.css"
+[[ -f "$ROOT/docs/assets/demos/groundhog-showcase.mp4" ]] || fail "missing docs/assets/demos/groundhog-showcase.mp4"
+[[ -f "$ROOT/docs/assets/demos/groundhog-showcase.vtt" ]] || fail "missing docs/assets/demos/groundhog-showcase.vtt"
 assert_contains "$ROOT/docs/index.html" 'sha384-GY5FqjttLCFRt/McQbyaVdCk2O1IQtOeX8Py6NfD89BIAsIyJFRl4UgSXrk2vXAk'
 assert_contains "$ROOT/docs/index.html" 'href="style.css"'
 assert_contains "$ROOT/docs/index.html" 'href="demos.css"'
-assert_contains "$ROOT/docs/index.html" 'href="infographic.css"'
 assert_contains "$ROOT/docs/index.html" 'src="app.js"'
 assert_contains "$ROOT/docs/index.html" 'images/groundhog-logo.jpg'
+assert_contains "$ROOT/docs/index.html" 'https://gofastercloud.github.io/groundhog-agency/'
 assert_contains "$ROOT/docs/app.js" './demos.js'
-assert_contains "$ROOT/docs/app.js" './infographic.js'
 assert_contains "$DEFAULT_VARS" 'docker.expose_ports_to_lan: "false"'
 assert_contains "$DEFAULT_VARS" 'betterdisplay_shortcuts:'
 

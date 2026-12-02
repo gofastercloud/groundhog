@@ -843,3 +843,103 @@ button:focus-visible {
     transform: none;
   }
 }
+
+/* ── Narrated Video Showcase ────────────────────────────────────────────── */
+.video-showcase {
+  margin: 0 0 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.video-showcase video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: var(--bg);
+}
+
+.video-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.video-caption strong {
+  color: var(--text);
+}
+
+/* ── Sibling Companion Band (groundhog-agency) ──────────────────────────── */
+.companion-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 2.5rem;
+  align-items: center;
+  padding: 2.25rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(250, 179, 135, 0.06), rgba(148, 226, 213, 0.04)), var(--surface);
+}
+
+.companion-copy h2 {
+  margin: 0.45rem 0 0.85rem;
+  font-size: var(--fs-heading);
+  line-height: 1.2;
+}
+
+.companion-copy p {
+  margin: 0 0 0.85rem;
+  color: var(--muted);
+}
+
+.companion-note {
+  font-size: 0.9rem;
+}
+
+.companion-points {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  border-left: 1px solid var(--border);
+  padding-left: 1.75rem;
+}
+
+.companion-row {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.companion-row strong {
+  display: block;
+  color: var(--text);
+  margin-bottom: 0.2rem;
+}
+
+.companion-row p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 860px) {
+  .companion-band {
+    grid-template-columns: 1fr;
+    padding: 1.5rem;
+  }
+
+  .companion-points {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    padding-left: 0;
+    padding-top: 1.25rem;
+  }
+}

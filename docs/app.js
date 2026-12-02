@@ -2,7 +2,6 @@
 // scroll reveals, modular demo + agency mounts, layer explorer & custom/config.yml builder.
 
 import { mountDemos } from './demos.js';
-import { mountInfographic } from './infographic.js';
 
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -319,4 +318,3 @@ initScrollReveals();
 renderLayer('core');
 updateYamlPreview();
 mountDemos(document.getElementById('demo-root'), { copyText, prefersReducedMotion });
-mountInfographic(document.getElementById('agency-infographic-root'), { prefersReducedMotion });
