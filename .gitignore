@@ -49,3 +49,4 @@ nushell/**/local.nu
 nushell/**/plugin.msgpackz
 .agency/
 .worktrees/
+.ws/
