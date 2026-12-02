@@ -15,7 +15,6 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="demos.css">
-  <link rel="stylesheet" href="infographic.css">
   <script type="importmap">
   {
     "imports": {
@@ -38,11 +37,11 @@
       </a>
       <div class="nav-links">
         <a href="#demo">Demos</a>
-        <a href="#agency-infographic">Agency</a>
         <a href="#layers">Overlay</a>
         <a href="#builder">Builder</a>
         <a href="#security">Security</a>
-        <a href="https://github.com/gofastercloud/groundhog/blob/main/skills/groundhog/SKILL.md" target="_blank" rel="noopener">SKILL.md</a>
+        <a href="#agency-companion">Agency</a>
+        <a href="https://gofastercloud.github.io/groundhog-agency/" target="_blank" rel="noopener">groundhog-agency ↗</a>
         <a href="https://github.com/gofastercloud/groundhog" class="btn btn-ghost nav-cta" target="_blank" rel="noopener">GitHub ↗</a>
       </div>
     </nav>
@@ -58,14 +57,15 @@
             <span class="accent-text">Get the exact same desk back.</span>
           </h1>
           <p class="hero-sub">
-            A security-first macOS baseline built on Ansible, Homebrew, GNU Stow, Nushell,
-            ML-KEM-768 PQC SSH, Secretive, and 4-tier root-owned PAM. Clean public defaults in
-            <code>groundhog</code>; everything personal in your git-ignored <code>custom/</code> overlay.
+            A calm, security-first macOS setup built on Ansible, Homebrew, GNU Stow, Nushell,
+            ML-KEM-768 PQC SSH, roaming Mosh + <code>tmux</code>, Secretive, and 4-tier root-owned PAM.
+            Clean public defaults live in <code>groundhog</code>; everything personal stays in your git-ignored
+            <code>custom/</code> overlay.
           </p>
           <div class="hero-cta">
-            <a href="#demo" class="btn btn-primary">Watch the Bootstrap</a>
+            <a href="#demo" class="btn btn-primary">Watch the Tour</a>
             <a href="#builder" class="btn btn-secondary">Build Your Overlay</a>
-            <a href="#agency-infographic" class="btn btn-ghost">Explore Agency</a>
+            <a href="https://gofastercloud.github.io/groundhog-agency/" class="btn btn-ghost" target="_blank" rel="noopener">Meet groundhog-agency ↗</a>
           </div>
           <div class="install-bar">
             <span class="prompt-chevron" aria-hidden="true">&gt;</span>
@@ -86,7 +86,7 @@
         <dl class="hero-ledger" aria-label="Baseline verification metrics">
           <div class="ledger-item">
             <dt>Verified locally</dt>
-            <dd><strong>185+</strong> pytest · <strong>246+</strong> shell checks</dd>
+            <dd><strong>198+</strong> pytest · <strong>246+</strong> shell checks</dd>
           </div>
           <div class="ledger-item">
             <dt>Opt-in roles</dt>
@@ -104,22 +104,73 @@
       </div>
     </section>
 
-    <!-- Modular Animated CLI Demos -->
+    <!-- Narrated Showcase Video + Modular Animated CLI Demos -->
     <section id="demo" class="section container reveal">
       <div class="section-head">
-        <h2>From bare metal to hardened desk</h2>
-        <p>Step through how Groundhog bootstraps a fresh Mac, launches isolated parallel agent worktrees with <code>gwt</code> + <code>sesh</code>, runs offline <code>agent-box</code> verification, and negotiates post-quantum SSH.</p>
+        <h2>From bare metal to a calm, hardened desk</h2>
+        <p>Hit play for the 20-second narrated tour (real terminal + live overlay builder + PiP checks), or click through the six interactive Ghostty scenes below at your own pace.</p>
       </div>
+
+      <figure class="video-showcase">
+        <video controls playsinline preload="metadata" poster="assets/demos/groundhog-showcase.png" aria-label="Narrated Groundhog CLI and overlay builder walkthrough">
+          <source src="assets/demos/groundhog-showcase.webm" type="video/webm">
+          <source src="assets/demos/groundhog-showcase.mp4" type="video/mp4">
+          <track kind="captions" src="assets/demos/groundhog-showcase.vtt" srclang="en" label="English" default>
+        </video>
+        <figcaption class="video-caption">
+          <span><strong>Narrated walkthrough</strong> · <code>./groundhog</code> + offline <code>agent-box</code> + live <code>custom/config.yml</code> builder (with PiP checks)</span>
+          <span>Audio + captions · Recorded with <code>demo-builder</code></span>
+        </figcaption>
+      </figure>
+
       <div id="demo-root"></div>
     </section>
 
-    <!-- Modular Groundhog Agency Infographic -->
-    <section id="agency-infographic" class="section container reveal">
-      <div class="section-head">
-        <h2>Autonomous delivery, with hard rails</h2>
-        <p>Pair Groundhog with <code>groundhog-agency</code> across Claude Code, Antigravity, and Codex: 3 canonical skill paths, 5 Groundhog-installed agency wrappers plus the portable <code>.agents/ops.py</code> fallback, and strict verification before anything merges.</p>
+    <!-- Sibling Companion: groundhog-agency -->
+    <section id="agency-companion" class="section container reveal">
+      <div class="companion-band">
+        <div class="companion-copy">
+          <span class="mono-index">SIBLING PROJECT · OPTIONAL</span>
+          <h2>Want your AI agents to ship like a tidy little team?</h2>
+          <p>
+            Groundhog gives you a safe, repeatable Mac. When you also want Claude Code, Antigravity, or Codex
+            working through specs and PRs without ever touching your Git keys, pair it with
+            <strong>groundhog-agency</strong> — our standalone sibling harness.
+          </p>
+          <p class="companion-note">
+            It works on any machine with plain <code>git</code> and <code>gh</code>, and clicks straight into
+            Groundhog's 1-hour single-repo <code>agent-git</code> broker and offline <code>agent-box</code> containers
+            when you're ready for full guardrails.
+          </p>
+          <div class="hero-cta">
+            <a href="https://gofastercloud.github.io/groundhog-agency/" class="btn btn-primary" target="_blank" rel="noopener">Explore groundhog-agency ↗</a>
+            <a href="https://github.com/gofastercloud/groundhog-agency" class="btn btn-secondary" target="_blank" rel="noopener">View Repo ↗</a>
+          </div>
+        </div>
+        <div class="companion-points">
+          <div class="companion-row">
+            <span class="mono-index">01</span>
+            <div>
+              <strong>VCS-blind <code>.ws/t-&lt;N&gt;</code> CoW workspaces</strong>
+              <p>Subagents edit clean copies with zero <code>.git</code> metadata to mutate.</p>
+            </div>
+          </div>
+          <div class="companion-row">
+            <span class="mono-index">02</span>
+            <div>
+              <strong>Zero-token <code>precheck.py</code> + offline <code>agent-box</code></strong>
+              <p>Deterministic tests and AST skip-guards run before a reviewer spends a single token.</p>
+            </div>
+          </div>
+          <div class="companion-row">
+            <span class="mono-index">03</span>
+            <div>
+              <strong>Server-signed commits &amp; local Kanban</strong>
+              <p>Publishes via GitHub GraphQL and tracks every repo in <code>~/.agency/board.db</code>.</p>
+            </div>
+          </div>
+        </div>
       </div>
-      <div id="agency-infographic-root"></div>
     </section>
 
     <!-- Overlay Architecture Explorer -->
@@ -327,6 +378,7 @@
   <footer class="site-footer container">
     <p><strong>groundhog</strong> · Unlicense (Public Domain) · Built on Ansible, Homebrew, GNU Stow, Nushell, Ghostty, Neovim, Secretive &amp; OrbStack.</p>
     <p class="footer-links">
+      <a href="https://gofastercloud.github.io/groundhog-agency/" target="_blank" rel="noopener">groundhog-agency ↗</a>
       <a href="https://github.com/gofastercloud/groundhog" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/gofastercloud/groundhog/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
       <a href="https://github.com/gofastercloud/groundhog/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
