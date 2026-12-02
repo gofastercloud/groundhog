@@ -172,9 +172,23 @@ assert_contains "$ROOT/ansible/bootstrap.sh" '--custom-repo'
 assert_not_contains "$ROOT/ansible/bootstrap.sh" '/Homebrew/install/HEAD/'
 assert_not_contains "$ROOT/ansible/bootstrap.sh" 'collection install -r "${SCRIPT_DIR}/requirements.yml" -p "$HOME/.ansible/collections" --upgrade'
 assert_not_contains "$ROOT/ansible/bootstrap.sh" '--upgrade'
-git -C "$ROOT" check-ignore -q "custom/config.yml" || fail "custom/ overlay must be gitignored"
-git -C "$ROOT" check-ignore -q "vscode/Library/Application Support/Code/User/globalStorage/state.vscdb" || fail "VS Code storage must be gitignored"
-git -C "$ROOT" check-ignore -q "vscode/Library/Application Support/Code/User/settings.json" && fail "VS Code settings.json must stay tracked"
+gitignore_tmp=""
+if [[ -e "$ROOT/.git" ]]; then
+    gitignore_root=$ROOT
+else
+    gitignore_tmp=$(mktemp -d "${TMPDIR:-/tmp}/gitignorecheck.XXXXXX")
+    git init -q "$gitignore_tmp"
+    cp "$ROOT/.gitignore" "$gitignore_tmp/.gitignore"
+    gitignore_root=$gitignore_tmp
+fi
+gitignore_err=""
+git -C "$gitignore_root" check-ignore -q "custom/config.yml" || gitignore_err="custom/ overlay must be gitignored"
+[[ -n "$gitignore_err" ]] || git -C "$gitignore_root" check-ignore -q "vscode/Library/Application Support/Code/User/globalStorage/state.vscdb" || gitignore_err="VS Code storage must be gitignored"
+if [[ -z "$gitignore_err" ]] && git -C "$gitignore_root" check-ignore -q "vscode/Library/Application Support/Code/User/settings.json"; then
+    gitignore_err="VS Code settings.json must stay tracked"
+fi
+[[ -z "$gitignore_tmp" ]] || rm -rf "$gitignore_tmp"
+[[ -z "$gitignore_err" ]] || fail "$gitignore_err"
 
 # Supply-chain cooldowns (uv, mise, npm, bun) & global Git hardening
 assert_contains "$ROOT/ansible/roles/dev_tools/templates/uv.toml.j2" 'exclude-newer = "7 days"'
