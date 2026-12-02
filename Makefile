@@ -60,7 +60,18 @@ verify: python precommit test nu ansible-syntax ansible-lint verify-custom
 	@echo "make verify: all checks passed"
 
 precommit:
-	@if command -v pre-commit >/dev/null; then \
+	@if [[ ! -e .git ]]; then \
+		if command -v shellcheck >/dev/null && command -v yamllint >/dev/null; then \
+			echo "SKIP: pre-commit requires .git; running shellcheck and yamllint directly"; \
+			find groundhog dotfiles.sh ansible/bootstrap.sh scripts tests git/.config/git/template/hooks -type f \( -name '*.sh' -o -name 'groundhog' -o -path '*/git/template/hooks/*' \) -exec shellcheck --severity=warning {} +; \
+			find .pre-commit-config.yaml ansible gh lazygit -type f \( -name '*.yml' -o -name '*.yaml' \) -exec yamllint {} +; \
+		elif [[ "$(ALLOW_SKIP)" == "1" ]]; then \
+			echo "SKIP: pre-commit requires .git and shellcheck/yamllint not installed (ALLOW_SKIP=1)"; \
+		else \
+			echo "FAIL: shellcheck and yamllint are required when .git is absent (run 'make doctor' or pass ALLOW_SKIP=1)" >&2; \
+			exit 1; \
+		fi; \
+	elif command -v pre-commit >/dev/null; then \
 		pre-commit run --all-files; \
 	elif [[ "$(ALLOW_SKIP)" == "1" ]]; then \
 		echo "SKIP: pre-commit not installed (ALLOW_SKIP=1)"; \

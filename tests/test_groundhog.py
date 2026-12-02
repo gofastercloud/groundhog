@@ -805,7 +805,12 @@ def test_zshenv_is_tracked_in_zsh_stow_targets() -> None:
 def test_zshenv_noninteractive_bootstrap_path_locale_and_quiet(tmp_path: Path) -> None:
     zsh_bin = shutil.which("zsh")
     assert zsh_bin is not None, "zsh executable is required"
-    zdotdir = REPO_ROOT / "zsh"
+    zdotdir = tmp_path / "zsh"
+    shutil.copytree(
+        REPO_ROOT / "zsh",
+        zdotdir,
+        ignore=shutil.ignore_patterns(".zcompdump*", ".DS_Store"),
+    )
     assert (zdotdir / ".zshenv").is_file()
 
     # Zero stdout/stderr on non-interactive zsh -c 'true'
@@ -1002,7 +1007,12 @@ def test_zshrc_remote_auto_attach_guards(tmp_path: Path) -> None:
 
     zsh_bin = shutil.which("zsh")
     assert zsh_bin is not None, "zsh executable is required"
-    zdotdir = REPO_ROOT / "zsh"
+    zdotdir = tmp_path / "zsh"
+    shutil.copytree(
+        REPO_ROOT / "zsh",
+        zdotdir,
+        ignore=shutil.ignore_patterns(".zcompdump*", ".DS_Store"),
+    )
 
     local_bin = tmp_path / ".local" / "bin"
     local_bin.mkdir(parents=True)
