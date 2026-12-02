@@ -183,12 +183,14 @@ else
 fi
 gitignore_err=""
 git -C "$gitignore_root" check-ignore -q "custom/config.yml" || gitignore_err="custom/ overlay must be gitignored"
+[[ -n "$gitignore_err" ]] || git -C "$gitignore_root" check-ignore -q ".ws/t-89/file" || gitignore_err=".ws/ workspaces must be gitignored"
 [[ -n "$gitignore_err" ]] || git -C "$gitignore_root" check-ignore -q "vscode/Library/Application Support/Code/User/globalStorage/state.vscdb" || gitignore_err="VS Code storage must be gitignored"
 if [[ -z "$gitignore_err" ]] && git -C "$gitignore_root" check-ignore -q "vscode/Library/Application Support/Code/User/settings.json"; then
     gitignore_err="VS Code settings.json must stay tracked"
 fi
 [[ -z "$gitignore_tmp" ]] || rm -rf "$gitignore_tmp"
 [[ -z "$gitignore_err" ]] || fail "$gitignore_err"
+assert_contains "$ROOT/.gitignore" '.ws/'
 
 # Supply-chain cooldowns (uv, mise, npm, bun) & global Git hardening
 assert_contains "$ROOT/ansible/roles/dev_tools/templates/uv.toml.j2" 'exclude-newer = "7 days"'
@@ -231,9 +233,16 @@ assert_contains "$DEFAULT_VARS" 'codex_enabled: false'
 assert_contains "$DEFAULT_VARS" 'agent_git_enabled: false'
 assert_contains "$DEFAULT_VARS" 'agency_enabled: false'
 [[ -f "$ROOT/ansible/roles/agency/tasks/main.yml" ]] || fail "missing ansible/roles/agency/tasks/main.yml"
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-ops, script: "{{ agency_repo_dir }}/harness/.claude/hooks/ops.py", extra: ""}'
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-board, script: "{{ agency_repo_dir }}/harness/.claude/hooks/board_ui.py", extra: ""}'
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-gtq, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: ""}'
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'agency-{install,ops,board,gtq,kb}'
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-install, script: "{{ agency_repo_dir }}/install.py", extra: ""}'
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-ops, script: "{{ agency_repo_dir }}/harness/tools/ops.py", extra: ""}'
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-board, script: "{{ agency_repo_dir }}/harness/tools/board_ui.py", extra: ""}'
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-gtq, script: "{{ agency_repo_dir }}/harness/tools/gtq.py", extra: ""}'
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'name: agency-kb'
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'script: "{{ agency_repo_dir }}/harness/tools/kb.py"'
+assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'harness/.claude/hooks/'
+assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'agency-dash'
+assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'agency-report'
 assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" "agency_repo_dir ~ '/install.py', '--link-skills'"
 assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '/.gemini/antigravity/skills'
 assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '/.codex/skills'
