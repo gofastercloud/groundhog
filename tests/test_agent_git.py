@@ -616,6 +616,143 @@ def test_cmd_agent_git_gh_rejects_duplicate_repo_before_minting_token(
     assert "duplicate -R/--repo" in err.getvalue()
 
 
+@pytest.mark.parametrize(
+    ("gh_args", "expected_repo"),
+    [
+        (["api", "repos/acme/other/pulls"], "acme/other"),
+        (["api", "/repos/acme/other/issues/1"], "acme/other"),
+        (["api", "https://api.github.com/repos/acme/other/pulls/5/comments"], "acme/other"),
+        (
+            ["api", "-X", "POST", "repos/acme/other/issues/1/comments", "-f", "body=hi"],
+            "acme/other",
+        ),
+        (["api", "repos/acme/other/pulls?state=open"], "acme/other"),
+        (["pr", "view", "https://github.com/acme/other/pull/123"], "acme/other"),
+        (["pr", "merge", "--squash", "https://github.com/acme/other/pull/123"], "acme/other"),
+        (
+            ["pr", "comment", "https://github.com/acme/other/pull/123", "--body", "LGTM"],
+            "acme/other",
+        ),
+        (["pr", "checks", "https://github.com/acme/other/pull/123", "--watch"], "acme/other"),
+    ],
+)
+def test_cmd_agent_git_gh_infers_target_repo_without_repo_flag(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    gh_args: list[str],
+    expected_repo: str,
+) -> None:
+    _write_config_json(tmp_path / ".config" / "groundhog" / "agent-git.json")
+    minted_repos: list[str] = []
+    ran_cmds: list[list[str]] = []
+
+    def fake_detect(_cwd: Path) -> str:
+        raise RuntimeError("not a git repository")
+
+    def fake_mint(_cfg: AgentGitConfig, slug: str) -> str:
+        minted_repos.append(slug)
+        return "ghs_inferred_token"
+
+    def fake_run(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        ran_cmds.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr("groundhog.agent_git.detect_current_repo", fake_detect)
+    monkeypatch.setattr("groundhog.agent_git.mint_repo_token", fake_mint)
+    monkeypatch.setattr("groundhog.agent_git.subprocess.run", fake_run)
+
+    paths = GroundhogPaths(repo_dir=tmp_path, home_dir=tmp_path)
+    rc = cmd_agent_git(paths, ["gh", *gh_args], out=io.StringIO(), err=io.StringIO())
+    assert rc == 0
+    assert minted_repos == [expected_repo]
+    assert ran_cmds == [["gh", *gh_args]]
+
+
+@pytest.mark.parametrize(
+    ("gh_args", "expected_repo"),
+    [
+        (["api", "-R", "acme/explicit", "repos/acme/other/pulls"], "acme/explicit"),
+        (
+            ["pr", "view", "https://github.com/acme/other/pull/123", "--repo=acme/explicit"],
+            "acme/explicit",
+        ),
+        (["api", "repos/{owner}/{repo}/pulls"], "acme/cwd-repo"),
+        (["api", "repos/{owner}/other/pulls"], "acme/cwd-repo"),
+        (["api", "repos/acme/{repo}/pulls"], "acme/cwd-repo"),
+        (["api", "repos/%7Bowner%7D/%7Brepo%7D/pulls"], "acme/cwd-repo"),
+        (["api", "graphql", "-f", "query=query { viewer { login } }"], "acme/cwd-repo"),
+        (["pr", "view", "123"], "acme/cwd-repo"),
+        (
+            ["pr", "comment", "123", "--body", "See https://github.com/acme/other/pull/999"],
+            "acme/cwd-repo",
+        ),
+        (["api", "repos/acme/other/pulls"], "acme/other"),
+        (["pr", "view", "https://github.com/acme/other/pull/123"], "acme/other"),
+    ],
+)
+def test_cmd_agent_git_gh_respects_explicit_repo_and_placeholder_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    gh_args: list[str],
+    expected_repo: str,
+) -> None:
+    _write_config_json(tmp_path / ".config" / "groundhog" / "agent-git.json")
+    minted_repos: list[str] = []
+
+    def fake_detect(_cwd: Path) -> str:
+        return "acme/cwd-repo"
+
+    def fake_mint(_cfg: AgentGitConfig, slug: str) -> str:
+        minted_repos.append(slug)
+        return "ghs_fallback_token"
+
+    def fake_run(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr("groundhog.agent_git.detect_current_repo", fake_detect)
+    monkeypatch.setattr("groundhog.agent_git.mint_repo_token", fake_mint)
+    monkeypatch.setattr("groundhog.agent_git.subprocess.run", fake_run)
+
+    paths = GroundhogPaths(repo_dir=tmp_path, home_dir=tmp_path)
+    rc = cmd_agent_git(paths, ["gh", *gh_args], out=io.StringIO(), err=io.StringIO())
+    assert rc == 0
+    assert minted_repos == [expected_repo]
+
+
+def test_cmd_agent_git_gh_blocks_inferred_human_review_repo_before_minting_token(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _write_config_json(
+        tmp_path / ".config" / "groundhog" / "agent-git.json",
+        repo_policies={"acme/gated": "human-review"},
+    )
+    minted = False
+
+    def fake_detect(_cwd: Path) -> str:
+        return "acme/auto"
+
+    def fake_mint(_cfg: AgentGitConfig, _slug: str) -> str:
+        nonlocal minted
+        minted = True
+        return "ghs_should_not_mint"
+
+    monkeypatch.setattr("groundhog.agent_git.detect_current_repo", fake_detect)
+    monkeypatch.setattr("groundhog.agent_git.mint_repo_token", fake_mint)
+
+    paths = GroundhogPaths(repo_dir=tmp_path, home_dir=tmp_path)
+    err = io.StringIO()
+    rc = cmd_agent_git(
+        paths,
+        ["gh", "pr", "merge", "https://github.com/acme/gated/pull/42"],
+        out=io.StringIO(),
+        err=err,
+    )
+    assert rc == 1
+    assert not minted
+    assert "human maintainer" in err.getvalue()
+
+
 def test_store_app_key_uses_security_interactive_stdin_not_argv(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

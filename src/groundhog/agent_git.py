@@ -716,6 +716,31 @@ def _normalise_api_endpoint(endpoint: str) -> str:
     return cleaned.strip("/")
 
 
+def _extract_api_repo(endpoint: str) -> tuple[str | None, re.Match[str] | None]:
+    """Return `(owner/repo, match)` for a `gh api` endpoint, ignoring `{owner}`/`{repo}`."""
+    repo_match = _GH_API_REPO_RE.match(endpoint)
+    if not repo_match:
+        return (None, None)
+    ep_repo = repo_match.group(1)
+    if "{" in ep_repo or "}" in ep_repo:
+        return (None, repo_match)
+    return (_normalise_repo_slug(ep_repo), repo_match)
+
+
+def _extract_pr_url_repos(pos: list[str]) -> list[str]:
+    """Extract unique `owner/repo` slugs from GitHub PR URL arguments in `gh pr ...` commands."""
+    if len(pos) < 3 or pos[0] != "pr":
+        return []
+    repos: list[str] = []
+    for arg in pos[2:]:
+        m = _GH_PR_URL_REPO_RE.match(arg)
+        if m:
+            url_repo = _normalise_repo_slug(m.group(1))
+            if url_repo not in repos:
+                repos.append(url_repo)
+    return repos
+
+
 def validate_gh_args(
     gh_args: list[str],
     *,
@@ -735,12 +760,9 @@ def validate_gh_args(
 
     pos = parsed.positional
     if len(pos) >= 2 and pos[0] == "pr" and pos[1] == "merge":
-        for arg in pos[2:]:
-            m = _GH_PR_URL_REPO_RE.match(arg)
-            if m:
-                url_repo = _normalise_repo_slug(m.group(1))
-                if url_repo not in candidate_repos:
-                    candidate_repos.append(url_repo)
+        for url_repo in _extract_pr_url_repos(pos):
+            if url_repo not in candidate_repos:
+                candidate_repos.append(url_repo)
         for slug in candidate_repos:
             if normalised_policies.get(slug.lower(), "autonomous") == "human-review":
                 return _human_review_block_message(slug)
@@ -748,11 +770,9 @@ def validate_gh_args(
 
     if pos and pos[0] == "api":
         endpoint = _normalise_api_endpoint(pos[1]) if len(pos) >= 2 else ""
-        repo_match = _GH_API_REPO_RE.match(endpoint)
-        if repo_match:
-            ep_repo = repo_match.group(1)
-            if "{" not in ep_repo and "}" not in ep_repo and ep_repo not in candidate_repos:
-                candidate_repos.append(ep_repo)
+        ep_repo, repo_match = _extract_api_repo(endpoint)
+        if ep_repo and ep_repo not in candidate_repos:
+            candidate_repos.append(ep_repo)
 
         gated_repo = next(
             (
@@ -846,6 +866,25 @@ def _extract_repo_flag(args: list[str]) -> str | None:
         raise ValueError(err)
     if parsed and parsed.repos:
         return parsed.repos[0]
+    return None
+
+
+def _infer_gh_repo(args: list[str]) -> str | None:
+    """Infer target `owner/repo` from `-R`/`--repo`, `gh api` endpoint, or PR URL."""
+    parsed, err = _parse_gh_args(args)
+    if err:
+        raise ValueError(err)
+    assert parsed is not None
+    if parsed.repos:
+        return parsed.repos[0]
+    pos = parsed.positional
+    if pos and pos[0] == "api" and len(pos) >= 2:
+        ep_repo, _ = _extract_api_repo(_normalise_api_endpoint(pos[1]))
+        if ep_repo:
+            return ep_repo
+    pr_repos = _extract_pr_url_repos(pos)
+    if pr_repos:
+        return pr_repos[0]
     return None
 
 
@@ -986,7 +1025,7 @@ def cmd_agent_git(
                 print("Usage: groundhog agent-git gh <gh-args...>", file=err)
                 return 2
             cwd = Path.cwd()
-            repo = _extract_repo_flag(rest) or detect_current_repo(cwd)
+            repo = _infer_gh_repo(rest) or detect_current_repo(cwd)
             blocked = validate_gh_args(rest, repo_slug=repo, repo_policies=config.repo_policies)
             if blocked:
                 print(blocked, file=err)
