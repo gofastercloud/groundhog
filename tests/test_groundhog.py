@@ -1105,3 +1105,51 @@ def test_zshrc_remote_auto_attach_guards(tmp_path: Path) -> None:
     assert non_interactive.returncode == 0
     assert non_interactive.stdout.strip() == "NON_INTERACTIVE_OK"
     assert "MOBILE_TMUX_EXEC:" not in non_interactive.stdout
+
+
+def test_single_runtime_agency_docs_are_current() -> None:
+    stale_tokens = (
+        "agency-dash",
+        "agency-report",
+        "agy_hooks.py",
+        "agy_plugins.py",
+        "harness/.claude/hooks/",
+    )
+    for name in ("AGENTIC.md", "README.md", "SECURITY.md"):
+        content = (REPO_ROOT / name).read_text(encoding="utf-8")
+        for token in stale_tokens:
+            assert token not in content, f"{name} still references stale token {token!r}"
+
+    agentic = (REPO_ROOT / "AGENTIC.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    security = (REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8")
+
+    for shim in ("agency-install", "agency-ops", "agency-board", "agency-gtq", "agency-kb"):
+        assert shim in agentic, f"AGENTIC.md missing wrapper {shim!r}"
+    assert "agency-{install,ops,board,gtq,kb}" in readme
+
+    for skill in (
+        "/agency-research",
+        "/agency-architect",
+        "/agency-spec",
+        "/agency-next",
+        "/agency-next-all",
+        "/agency-full-auto",
+        "agency-frontend-design",
+        "/agency-retro",
+        "/agency-handoff",
+    ):
+        assert skill in agentic, f"AGENTIC.md missing skill {skill!r}"
+        assert skill in readme, f"README.md missing skill {skill!r}"
+
+    for required in (
+        "harness/tools/",
+        "harness/runtime/",
+        "hooks.py",
+        "plugins.py",
+        ".ws/t-<N>",
+    ):
+        assert required in agentic, f"AGENTIC.md missing {required!r}"
+
+    for required in ("guards.py", "hooks.py", "precheck.py", "workspace.py", ".ws/t-<N>"):
+        assert required in security, f"SECURITY.md missing {required!r}"

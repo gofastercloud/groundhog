@@ -92,73 +92,63 @@ agent-box --build
 agent-box --net --memory 8g --image python:3.13-slim
 ```
 
-## 5. Vendor-agnostic autonomous agency (`groundhog-agency`)
+## 5. Single-runtime autonomous agency (`groundhog-agency`)
 
-Enable `agency_enabled: true` and `agent_git_enabled: true` to run `groundhog-agency/install.py --link-skills` (installing `agency-*` prefixed copies across the 3 canonical directories `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills`, plus cleaning legacy links), install the 7 Groundhog CLI wrappers (`agency-install`, `agency-dash`, `agency-ops`, `agency-board`, `agency-gtq`, `agency-report`, `agency-kb`), and back your cross-project BM25 knowledge base (`~/.agency-kb`) in `custom/agency-kb/` for cross-Mac sync:
+Enable `agency_enabled: true` and `agent_git_enabled: true` to run `groundhog-agency/install.py --link-skills` (installing `agency-*` prefixed skill copies with `.groundhog-agency` markers into `~/.gemini/config/skills` and `~/.agents/skills`, plus removing legacy links in `~/.codex/skills` and `~/.gemini/antigravity/skills`), install the 5 Groundhog CLI wrappers (`agency-install`, `agency-ops`, `agency-board`, `agency-gtq`, `agency-kb`) pointing at `install.py` and `harness/tools/`, and back your cross-project BM25 knowledge base (`~/.agency-kb`) in `custom/agency-kb/` for cross-Mac sync:
 
 ```nu
 # One-command repo onboarding (files, readiness pre-flight, CODEOWNERS, labels, signed ruleset, setup PR)
 agency-install /path/to/repo --required-check verify --ship
 
-# Launch orchestrator + live tmux dashboard
-agency-dash up --vendor claude   # or --vendor codex
-
 # Search your cross-project second brain & check first-pass reviewer metrics
 agency-kb search "ffmpeg audio" --top 5
-agency-report
+agency-gtq metrics
 
-# Deterministic orchestration (sync, pick, claim, ship, watch, digest, handoff) & local board UI
+# Deterministic orchestration (sync, pick, claim, ws, ship, watch, digest, handoff) & local board UI
+agency-ops ws status
 agency-ops watch
 agency-ops digest --days 7 --format markdown
-agency-board
+agency-board up
 ```
 
 ### The 9-skill workflow
 
 | Skill | Purpose |
 |---|---|
-| `/research <question>` | Budgeted parallel primary-source research (`researcher` read-only web + `scout` codebase) with straggler cancellation before `/spec` |
-| `/architect [path]` | Surveys git-churn hotspots to find shallow modules and deepening refactor candidates (read-only; user-invoked only) |
-| `/spec <idea>` | Consults `~/.agency-kb`, grills requirements, creates a `spec` issue + small vertical-slice tickets, and links them via comment (user-invoked only) |
-| `/next [N]` | Syncs `main`, claims up to `N` (default 2, max 3) disjoint tickets, packs context (`repomap.py pack`) → `implementer` → zero-token `precheck.py` gate → fresh-context `reviewer` → PR |
-| `/next-all [max]` | Drains the `ready-for-agent` backlog batch-by-batch until empty, blocked, human-review capped, or context/usage limits trigger |
-| `/full-auto <idea>` | Opt-in, user-invoked one-shot pipeline: KB + `scout` → spec + tickets → `/next-all` → `/retro` |
-| `/frontend-design <brief>` | Vendor-agnostic anti-slop UI, typography, layout, and desktop + mobile screenshot verification rules (**mandatory and auto-applied** on UI tickets) |
-| `/retro [scope]` | Distils recent PRs and `.agency/verdicts.csv` into `~/.agency-kb/` BM25 notes and suggests `AGENTS.md` updates |
-| `/handoff` | Rewrites `STATUS.md` (≤40 lines), records daily spend, and triggers invisible Antigravity auto-handoff via `.agents/ops.py handoff` (or prompts `/clear` elsewhere) |
+| `/agency-research <question>` | Budgeted parallel primary-source research (`researcher` read-only web + `scout` codebase) via `.agents/workflows/research_batch.py` with straggler cancellation before `/agency-spec` |
+| `/agency-architect [path]` | Surveys git-churn hotspots via `.agents/workflows/architect_audit.py` to find shallow modules and deepening refactor candidates (read-only; user-invoked only) |
+| `/agency-spec <idea>` | Consults `~/.agency-kb`, grills requirements (`ask_question` / `/grill-me`), creates a `spec` issue + small vertical-slice tickets, and links them via comment (user-invoked only) |
+| `/agency-next [N]` | Syncs `main` (updating `~/.agency/board.db`), runs `.agents/workflows/next_batch.py` (default 2, max 3), claims disjoint tickets → provisions git-free `.ws/t-<N>` CoW workspaces (`agency-ops ws create`) → packs context (`repomap.py pack`) → VCS-blind `implementer` → zero-token `precheck.py --ws` gate → fresh-context VCS-blind `reviewer` → `agency-ops ship --ws` |
+| `/agency-next-all [max]` | Drains the `ready-for-agent` backlog via `.agents/workflows/next_batch.py` (`run_all: true`, streaming DAG pool with concurrency 4–6) until empty, blocked, human-review capped, or context/usage limits trigger |
+| `/agency-full-auto <idea>` | Opt-in, user-invoked one-shot pipeline: KB + `scout` → spec + tickets → `/agency-next-all` → `/agency-retro` |
+| `agency-frontend-design` | Anti-slop UI, typography, layout, and desktop + mobile `/browser` screenshot verification rules (**mandatory and auto-applied** on UI, styling, and rendered-media tickets) |
+| `/agency-retro [scope]` | Distils recent PRs and `.agency/verdicts.csv` into `~/.agency-kb/` BM25 notes via `agency-kb add`, checks `agency-gtq metrics`, and suggests `AGENTS.md` updates |
+| `/agency-handoff` | Rewrites `STATUS.md` (≤40 lines) and triggers invisible continuation handoff via `agency-ops handoff` |
 
-### Cross-vendor parity (Claude Code, Antigravity, Codex)
+### Single-runtime harness layout & model tiering
 
-The harness uses one shared set of skills and 4 vendor-neutral roles (`implementer`, `reviewer`, `scout`, and read-only web `researcher`) while routing each runtime to its native primitives:
+`groundhog-agency` installs one clean `.agents/` layout from three source layers (`harness/core/` → `.agents/{orchestrator.md,roles/,skills/}`, `harness/tools/` → `.agents/{guards,kb,gtq,board,board_ui,ops,workspace,precheck,repomap,trim}.py`, and `harness/runtime/` → `.agents/{env,hooks,plugins}.py`, `.agents/hooks.json`, and `.agents/workflows/`) with 4 shared roles (`implementer` & `reviewer` VCS-blind inside `.ws/t-<N>`, `scout`, and read-only web `researcher`):
 
-| Capability | Claude Code | Antigravity | Codex |
-|---|---|---|---|
-| **Spec questioning (`/spec`)** | `AskUserQuestion` multiple-choice | `ask_question` / `/grill-me` multiple-choice | Plain one-at-a-time text fallback |
-| **Visual verification (`/frontend-design`)** | Playwright / Chrome DevTools MCP | `/browser` subagent | Headless Playwright CLI (`npx playwright screenshot`) |
-| **Parallel fan-out** | Subagents + `.agents/ops.py` | `run_workflow` scripts in `.agents/workflows/` (reserve `/swarm` for tightly coupled single-PR work) | Isolated worktrees + `.agents/ops.py` |
-| **Outer-loop & scheduling** | Sequential phases + `/loop` | `/goal` + `/schedule` & `/automation` | Sequential phases + Codex cron |
+- **Interactive primitives**: `/agency-spec` uses `ask_question` / `/grill-me`; `agency-frontend-design` verifies desktop + mobile screenshots via `/browser`; parallel fan-out uses `run_workflow` scripts in `.agents/workflows/` (reserve `/swarm` for tightly coupled single-PR work); outer-loop scheduling uses `/goal`, `/schedule`, and `/automation`.
+- **3-tier model cascading** (`medium` / `inherit` is the default for orchestrator sessions, M-ticket `implementer`s, and `reviewer`s; never switch models mid-thread past 50k context — use `/agency-handoff` or spawn a fresh subagent instead):
 
-### 3-tier model and effort cascading
+| Tier | Roles | Setting |
+|---|---|---|
+| **Tier 1 (`high`/`pro`)** | Reserved strictly for `/agency-spec`, `/agency-architect`, and retry `#2` escalations | `pro` (never interactive sessions, M-ticket `implementer`, or `reviewer`) |
+| **Tier 2 (`medium` default)** | Orchestrator, M-ticket `implementer`, `reviewer`, `/agency-retro`, `researcher` | `medium` / `inherit` |
+| **Tier 3 (`flash`)** | S-ticket `implementer`, `scout` (`file:line` lookups) | `flash` / `flash_lite` |
 
-Map the three agency tiers onto whichever vendor you run (`medium` is the default for interactive orchestrator sessions, M-ticket `implementer`s, and `reviewer`s; never switch models mid-thread past 50k context — use `/handoff` or spawn a fresh subagent instead):
+### Deterministic tools & runtime guards
 
-| Tier | Roles | Claude Code | Antigravity | Codex |
-|---|---|---|---|---|
-| **Tier 1 (`high`/`pro`)** | Reserved strictly for `/spec`, `/architect`, and retry #2 escalations | Sonnet + Opus `advisorModel` (`high`) | `pro` / `high` (never interactive `agy`, M-ticket `implementer`, or `reviewer`) | Top reasoning model (`high`) |
-| **Tier 2 (`medium` default)** | Interactive orchestrator, M-ticket `implementer`, `reviewer`, `/retro`, `researcher` | Sonnet (`medium`; `researcher`: `low`) | `medium` default (`inherit`, never `pro`/`high`) | Standard coding model (`medium`) |
-| **Tier 3 (`flash`/`low`)** | S-ticket `implementer`, `scout` (`file:line` lookups) | Haiku (`low`) | `flash` / `flash_lite` | Fast lightweight model (`low`) |
+All tools in `harness/tools/` and `harness/runtime/` are Python 3.9+ stdlib-only (`python3 -I` safe):
 
-### Wave 1–4 deterministic tools
-
-All Wave 1–4 harness tools are Python 3.9+ stdlib-only (`python3 -I` safe) and run across Claude Code, Antigravity, and Codex:
-
-- **Deterministic orchestration (`ops.py` / `board_ui.py`)**: replaces multi-turn shell glue with `agency-ops` (`sync`, `pick`, `claim`, `ship`, `watch`, `digest`, `handoff`) and launches the local board UI via `agency-board` (with `python3 -I .agents/ops.py` as a fallback outside Groundhog).
-- **Zero-token pre-review gate (`precheck.py`)**: checks out the ticket branch in a detached worktree, verifies `gtq.diff_problems` protected paths, `## Expected files` scope, skipped/deleted test regressions, and runs verification inside offline `agent-box`, handing `reviewer` a JSON receipt + filtered diff for a 1–2 turn fast-path audit.
-- **AST symbol mapping (`repomap.py`)**: `outline`, `map`, and `pack <N>` emit token-budgeted `symbol:start-end` maps so agents read only the lines they need.
-- **CLI output compression (`trim.py`)**: transparently caps noisy `pytest`, `make verify`, `git diff`, and `git status` output (auto-detecting `rtk` with stdlib fallback) while preserving exit codes and failure lines.
-- **Antigravity hooks & plugin hygiene (`agy_hooks.py`, `agy_plugins.py`)**: `.agents/hooks.json` enforces `PreToolUse` credential/push/250-line read-dedup guards, `PostToolUse` `ruff` auto-formatting, and `PreInvocation` turn/context circuit breakers with invisible auto-handoff; `agy_plugins.py` audits and stashes heavy global Antigravity plugins into `~/.gemini/plugins-stash/` to cut Turn-1 token overhead.
-- **Antigravity `run_workflow` scripts (`.agents/workflows/`)**: `next_batch.py`, `research_batch.py`, and `architect_audit.py` fan out deterministic parallel work with structured JSON outputs.
-- **Gated autonomous merges**: pass `--required-check <NAME>` on `autonomous` broker repos to enable GitHub `allow_auto_merge`, require passing CI status checks in the branch ruleset, grant narrow trailing-wildcard `agent-gh pr merge --squash --auto --delete-branch` permissions (while keeping `--admin` and unscoped `agent-gh api` denied), and confine `gtq.py` `agent-gh issue edit` checks to labels only. (`groundhog-agency` also works standalone without Groundhog — see its [USAGE.md](https://github.com/gofastercloud/groundhog-agency/blob/main/USAGE.md).)
+- **Orchestration & CoW workspaces (`ops.py`, `workspace.py`)**: `agency-ops` (`sync`, `pick`, `claim`, `ws`, `ship`, `board`, `watch`, `digest`, `handoff`) provisions git-free `.ws/t-<N>` CoW workspaces (`cp -c -R` on macOS APFS, `cp --reflink=auto -R` on Linux, or stdlib copy fallback), and `ship --ws` publishes via server-signed GitHub GraphQL `createCommitOnBranch` (`agent-gh`) or HTTPS `git-fallback` (`--shared --no-checkout` + `agent-git push`) before cleaning `.ws/t-<N>`.
+- **Multi-project Kanban board (`board.py`, `board_ui.py`)**: `agency-board` (`cli`, `up`, `down`, `restart`, `status`, `sync`) and `agency-ops board` maintain `~/.agency/board.db` (WAL mode) and serve a strict `127.0.0.1` loopback web UI.
+- **Zero-token pre-review gate (`precheck.py`)**: diffs `.ws/t-<N>` against its recorded `base_commit` via `workspace.py` (or checks out `--branch` in a detached worktree), verifies `guards.diff_problems` protected paths, `## Expected files` scope, and skipped/deleted test regressions, and runs verification inside offline `agent-box`, handing `reviewer` a JSON receipt + filtered diff for a 1–2 turn fast-path audit.
+- **AST symbol mapping (`repomap.py`) & CLI output compression (`trim.py`)**: `outline`, `map`, and `pack <N>` emit token-budgeted `symbol:start-end` maps so agents read only the lines they need; `trim.py` transparently caps noisy `pytest`, `make verify`, `ruff`, `pyright`, and `git diff`/`status` output (auto-detecting `rtk` with stdlib fallback) while preserving exit codes and failure lines.
+- **Runtime hooks, guards & plugin hygiene (`hooks.py`, `guards.py`, `env.py`, `plugins.py`)**: `.agents/hooks.json` invokes `python3 -I ./hooks.py` to enforce fail-closed `PreToolUse` credential, VCS-blind `.ws/t-<N>`, `origin`-pinned push, and 250-line read/dedup guards (`guards.py`), `PostToolUse` `ruff` auto-formatting, and `PreInvocation` turn (`25`/`40`) and context (`120k`/`180k`) circuit breakers with invisible auto-handoff via `agency-ops handoff`; `plugins.py` audits and stashes heavy global plugins (`~/.gemini/config/plugins/` → `~/.gemini/plugins-stash/`) with per-workspace opt-in via `.agents/plugins.json`.
+- **`run_workflow` scripts (`.agents/workflows/`)**: `next_batch.py` (streaming DAG pool), `research_batch.py`, and `architect_audit.py` fan out deterministic parallel work with structured JSON outputs.
+- **Gated autonomous merges**: pass `--required-check <NAME>` on `autonomous` broker repos to enable GitHub `allow_auto_merge`, require passing CI status checks in the branch ruleset, grant narrow trailing-wildcard `agent-gh pr merge --squash --auto --delete-branch` permissions (while keeping `--admin` and unscoped `agent-gh api` denied), and confine `agent-gh issue edit` checks in `guards.py` to labels only (`agency-gtq` logs reviewer verdicts and factory metrics). (`groundhog-agency` also works standalone without Groundhog — see its [USAGE.md](https://github.com/gofastercloud/groundhog-agency/blob/main/USAGE.md).)
 
 ## 6. Autonomous GitHub workflow (`agent-git` & `agent-gh`)
 
