@@ -2,7 +2,7 @@
 # Personal, hardware-specific, cloud/AI, and Mac App Store packages belong in
 # custom/Brewfile (private overlay) or homebrew/.Brewfile.local (per-machine).
 
-tap "openai/tools"
+tap "openai/tools", trusted: true
 
 # ── Shell & terminal ─────────────────────────────────────────────────
 brew "atuin"                        # Smart shell history
