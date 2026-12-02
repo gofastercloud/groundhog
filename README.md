@@ -263,4 +263,4 @@ Groundhog is mostly glue around projects that do the actual work: [Ansible](http
 
 ## Licence
 
-[Unlicense](LICENSE) (Public Domain). Fork it, strip it down, make it yours.
+[MIT](LICENSE). Fork it, strip it down, make it yours.
