@@ -20,7 +20,7 @@ Use `agent-git` and `agent-gh` for **all** autonomous Git commits, pushes, and G
 
 ## Standard Workflow
 
-Invoke every allowlisted wrapper (`agent-git`, `agent-gh`, `agency-kb`, `agency-gtq`, `agency-install`) as a bare, **standalone command** — never wrap or chain it with pipes (`|`), `&&`, `;`, command substitutions (`$(...)`), inline `VAR=...` prefixes, or full binary paths (`~/.local/bin/...` or `/Users/<name>/...`). Keeping each invocation bare and standalone preserves agent prefix-approval matching and clean audit logs.
+Invoke every allowlisted wrapper (`agent-git`, `agent-gh`, `agency-ops`, `agency-board`, `agency-kb`, `agency-gtq`, `agency-install`) as a bare, **standalone command** — never wrap or chain it with pipes (`|`), `&&`, `;`, command substitutions (`$(...)`), inline `VAR=...` prefixes, or full binary paths (`~/.local/bin/...` or `/Users/<name>/...`). Keeping each invocation bare and standalone preserves agent prefix-approval matching and clean audit logs.
 
 1. **Create an `agent/*` branch** (never commit or push directly to `main` or `master`):
    ```nu

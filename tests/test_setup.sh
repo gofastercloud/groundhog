@@ -216,6 +216,8 @@ assert_contains "$DEFAULT_VARS" 'codex_enabled: false'
 assert_contains "$DEFAULT_VARS" 'agent_git_enabled: false'
 assert_contains "$DEFAULT_VARS" 'agency_enabled: false'
 [[ -f "$ROOT/ansible/roles/agency/tasks/main.yml" ]] || fail "missing ansible/roles/agency/tasks/main.yml"
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-ops, script: "{{ agency_repo_dir }}/harness/.claude/hooks/ops.py", extra: ""}'
+assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-board, script: "{{ agency_repo_dir }}/harness/.claude/hooks/board_ui.py", extra: ""}'
 assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-gtq, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: ""}'
 assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" "agency_repo_dir ~ '/install.py', '--link-skills'"
 assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '/.gemini/antigravity/skills'

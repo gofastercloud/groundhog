@@ -2,7 +2,7 @@
 # agency — Vendor-agnostic autonomous software-agency harness integration (opt-in).
 # Delegates user skill installation (`agency-*` prefixed copies across Claude Code,
 # Antigravity, and Codex) to `install.py --link-skills`, and installs
-# ~/.local/bin/agency-{install,dash,gtq,report,kb}.
+# ~/.local/bin/agency-{install,dash,ops,board,gtq,report,kb}.
 
 - name: Check that agency_repo_dir is configured and present
   ansible.builtin.stat:
@@ -38,6 +38,8 @@
   loop:
     - {name: agency-install, script: "{{ agency_repo_dir }}/install.py", extra: ""}
     - {name: agency-dash, script: "{{ agency_repo_dir }}/harness/.claude/hooks/dash.py", extra: ""}
+    - {name: agency-ops, script: "{{ agency_repo_dir }}/harness/.claude/hooks/ops.py", extra: ""}
+    - {name: agency-board, script: "{{ agency_repo_dir }}/harness/.claude/hooks/board_ui.py", extra: ""}
     - {name: agency-gtq, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: ""}
     - {name: agency-report, script: "{{ agency_repo_dir }}/harness/.claude/hooks/gtq.py", extra: "report"}
     - name: agency-kb

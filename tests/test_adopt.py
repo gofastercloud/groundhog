@@ -334,6 +334,21 @@ def test_managed_bin_names_includes_agency_gtq_and_clean_removes_it(
     assert not gtq_bin.exists()
 
 
+@pytest.mark.parametrize("bin_name", ["agency-ops", "agency-board"])
+def test_managed_bin_names_includes_agency_ops_and_board_and_clean_removes_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bin_name: str
+) -> None:
+    assert bin_name in MANAGED_BIN_NAMES
+    paths = _make_fake_repo(tmp_path)
+    paths.local_bin_dir.mkdir(parents=True)
+    shim_bin = paths.local_bin_dir / bin_name
+    shim_bin.write_text("#!/usr/bin/env bash\n# Managed by Groundhog\n", encoding="utf-8")
+    monkeypatch.setattr("groundhog.adopt.cmd_unlink", lambda _: 0)
+
+    assert cmd_clean(paths, dry_run=False) == 0
+    assert not shim_bin.exists()
+
+
 def test_managed_bin_names_includes_mobile_tmux_and_clean_removes_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
