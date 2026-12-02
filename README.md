@@ -6,7 +6,7 @@
 
 > Wake up on a brand-new Mac, run one script, and get the exact same desk back.
 
-**Interactive site:** [gofastercloud.github.io/groundhog](https://gofastercloud.github.io/groundhog/) · **Agentic coding guide:** [AGENTIC.md](AGENTIC.md) · **Security policy:** [SECURITY.md](SECURITY.md) · **Agent skill:** [skills/groundhog/SKILL.md](skills/groundhog/SKILL.md) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+**Interactive site:** [groundhog.davebarton.cc](https://groundhog.davebarton.cc/) · **Agentic coding guide:** [AGENTIC.md](AGENTIC.md) · **Security policy:** [SECURITY.md](SECURITY.md) · **Agent skill:** [skills/groundhog/SKILL.md](skills/groundhog/SKILL.md) · **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
 Groundhog is a macOS workstation setup built on [Ansible](https://docs.ansible.com/), [Homebrew](https://brew.sh/), [GNU Stow](https://www.gnu.org/software/stow/), and a zero-dependency Python CLI + `curses` TUI (`./groundhog`). It sets up a Nushell-first terminal (Ghostty, tmux, Neovim, Catppuccin Mocha), `uv`, `mise`, `npm`, and `bun` with 7-day supply-chain cooldowns, post-quantum-first SSH with [Secretive](https://github.com/maxgoedjen/secretive), root-owned `sudo` PAM staging, sensible macOS defaults, VS Code settings and extensions, and hardened OrbStack settings.
 

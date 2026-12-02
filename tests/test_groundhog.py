@@ -696,7 +696,7 @@ def test_docs_index_mounts_roots_and_has_no_broken_local_links() -> None:
 
     assert "demo-root" in inspector.ids
     assert "agency-companion" in inspector.ids
-    assert "https://gofastercloud.github.io/groundhog-agency/" in index_html
+    assert "https://groundhog-agency.davebarton.cc/" in index_html
 
     local_targets: list[str] = []
     for _attr, raw in inspector.links:
