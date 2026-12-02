@@ -69,6 +69,8 @@ DEFAULT_VARS="$ROOT/ansible/vars/default.config.yml"
 TMUX_CONF="$ROOT/tmux/.tmux.conf"
 TMUX_MOBILE_CONF="$ROOT/tmux/.tmux.mobile.conf"
 README="$ROOT/README.md"
+AGENTIC="$ROOT/AGENTIC.md"
+SECURITY="$ROOT/SECURITY.md"
 
 # Core Brewfile checks (public defaults stay clean of personal/hardware/MAS bloat).
 assert_manifest_entry "$BREWFILE" brew shellcheck
@@ -537,4 +539,29 @@ assert_contains "$README" 'Ctrl-a T'
 assert_contains "$README" 'Ctrl-l'
 assert_contains "$README" 'NO_TMUX=1'
 assert_not_contains "$README" '/Users/'
+
+# Single-runtime groundhog-agency documentation checks
+[[ -f "$SECURITY" ]] || fail "missing SECURITY.md"
+for doc in "$AGENTIC" "$README" "$SECURITY"; do
+    for stale in agency-dash agency-report agy_hooks.py agy_plugins.py 'harness/.claude/hooks/'; do
+        assert_not_contains "$doc" "$stale"
+    done
+done
+for shim in agency-install agency-ops agency-board agency-gtq agency-kb; do
+    assert_contains "$AGENTIC" "$shim"
+done
+assert_contains "$README" 'agency-{install,ops,board,gtq,kb}'
+for skill in /agency-research /agency-architect /agency-spec /agency-next /agency-next-all /agency-full-auto agency-frontend-design /agency-retro /agency-handoff; do
+    assert_contains "$AGENTIC" "$skill"
+    assert_contains "$README" "$skill"
+done
+assert_contains "$AGENTIC" 'harness/tools/'
+assert_contains "$AGENTIC" 'harness/runtime/'
+assert_contains "$AGENTIC" 'hooks.py'
+assert_contains "$AGENTIC" 'plugins.py'
+assert_contains "$AGENTIC" '.ws/t-<N>'
+assert_contains "$SECURITY" 'guards.py'
+assert_contains "$SECURITY" 'hooks.py'
+assert_contains "$SECURITY" '.ws/t-<N>'
+
 echo "Configuration checks passed"
