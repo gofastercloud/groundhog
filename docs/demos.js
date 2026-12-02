@@ -434,7 +434,7 @@ const SCENES = {
         progress: true,
         doneBadge: '✓',
         doneBadgeCls: 't-badge-teal',
-        doneText: 'Groundhog Adopt — Dry-Run Audit complete (zero files modified)',
+        doneText: 'Groundhog Adopt: dry-run audit complete (zero files modified)',
         doneCls: 't-info',
       },
       {
@@ -455,7 +455,7 @@ const SCENES = {
       {
         type: 'out',
         cls: 't-warn',
-        text: '  WARNING: ~/.zshrc:42 matches a secret/token assignment (quarantined — will NOT be copied)',
+        text: '  WARNING: ~/.zshrc:42 matches a secret/token assignment (quarantined, will not be copied)',
       },
       {
         type: 'cmd',
@@ -593,7 +593,7 @@ export function mountDemos(root, { copyText, prefersReducedMotion = false } = {}
             <span class="demo-dot"></span>
             <span class="demo-dot"></span>
           </span>
-          <span class="demo-title"><strong>ghostty</strong><span class="demo-title-detail"> — <span data-role="title">${SCENES.bootstrap.title}</span></span></span>
+          <span class="demo-title"><strong>ghostty</strong><span class="demo-title-detail"> · <span data-role="title">${SCENES.bootstrap.title}</span></span></span>
         </div>
         <div class="demo-status">
           <span class="demo-status-dot" aria-hidden="true"></span>
@@ -617,7 +617,7 @@ export function mountDemos(root, { copyText, prefersReducedMotion = false } = {}
       <div class="demo-footer">
         <div class="demo-footer-meta">
           <span class="demo-hint" data-role="caption">${SCENES.bootstrap.caption}</span>
-          <span class="demo-kbd-hint">1–6 scenes · Space play/pause</span>
+          <span class="demo-kbd-hint">1-6 scenes · Space play/pause</span>
         </div>
         <button class="copy-btn" type="button" data-action="copy">Copy commands</button>
       </div>

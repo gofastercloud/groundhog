@@ -141,8 +141,8 @@ function initScrollReveals() {
 /* ── 3. Interactive Layer Explorer ──────────────────────────────────────── */
 const LAYERS = {
   core: {
-    title: '01 · Public Core (groundhog)',
-    desc: 'Shared, hardware-agnostic defaults that work cleanly for any macOS developer on day one.',
+    title: '01 · Public core (groundhog)',
+    desc: 'Shared, hardware-agnostic defaults that work for any macOS developer on day one.',
     tree: `groundhog/
 ├── ansible/            # roles & 9 opt-in flags
 ├── homebrew/.Brewfile  # Core CLIs, casks & fonts
@@ -152,10 +152,10 @@ const LAYERS = {
 ├── src/groundhog/      # Stdlib CLI & curses TUI
 ├── custom.example/     # Starter for init-custom
 └── tests/              # 185+ pytest & 246+ shell`,
-    note: 'Safe to git pull upstream improvements forever — zero personal data touches this repo.',
+    note: 'Safe to pull upstream updates at any time; no personal data lives in this repo.',
   },
   custom: {
-    title: '02 · Private Overlay (groundhog/custom/)',
+    title: '02 · Private overlay (groundhog/custom/)',
     desc: 'Your own private Git repo (e.g. groundhog-private), git-ignored by Groundhog and wired automatically.',
     tree: `custom/                 # Separate private git repo
 ├── config.yml          # Feature flags, broker IDs & dock_apps
@@ -168,7 +168,7 @@ const LAYERS = {
     note: 'Run ./groundhog init-custom once to scaffold and push your own private overlay.',
   },
   local: {
-    title: '03 · Per-Machine Local Overrides (Untracked)',
+    title: '03 · Per-machine local overrides (untracked)',
     desc: 'Machine-specific tweaks that stay strictly on one Mac.',
     tree: `ansible/vars/config.yml   # Single-Mac Ansible var overrides
 homebrew/.Brewfile.local  # Machine-only extra Brew entries
@@ -219,7 +219,7 @@ function updateYamlPreview() {
 
   const lines = [
     '---',
-    '# custom/config.yml — Private Groundhog overlay',
+    '# custom/config.yml: private Groundhog overlay',
     '',
     `claude_code_enabled: ${flags.claude_code_enabled}`,
     `antigravity_enabled: ${flags.antigravity_enabled}`,

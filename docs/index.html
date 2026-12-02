@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>groundhog — Wake up on a brand-new Mac with the exact same desk</title>
-  <meta name="description" content="Opinionated, security-first macOS workstation automation built on Ansible, Homebrew, GNU Stow, Nushell, PQC SSH, and a clean private overlay for agentic developers.">
-  <meta property="og:title" content="groundhog — macOS Workstation Automation">
-  <meta property="og:description" content="Ansible, Homebrew, GNU Stow, PQC SSH, Secretive, 4-tier root-owned PAM, and a clean private custom/ overlay for security-conscious agentic developers.">
+  <title>groundhog: wake up on a brand-new Mac with the exact same desk</title>
+  <meta name="description" content="Security-first macOS workstation automation built on Ansible, Homebrew, GNU Stow, Nushell, PQC SSH, and a separate private overlay for agentic developers.">
+  <meta property="og:title" content="groundhog: macOS workstation automation">
+  <meta property="og:description" content="Ansible, Homebrew, GNU Stow, PQC SSH, Secretive, 4-tier root-owned PAM, and a separate private custom/ overlay for security-conscious developers.">
   <meta property="og:image" content="images/groundhog-logo.jpg">
   <meta name="theme-color" content="#11111b">
   <link rel="icon" type="image/jpeg" href="images/groundhog-logo.jpg">
@@ -57,15 +57,15 @@
             <span class="accent-text">Get the exact same desk back.</span>
           </h1>
           <p class="hero-sub">
-            A calm, security-first macOS setup built on Ansible, Homebrew, GNU Stow, Nushell,
+            A security-first macOS setup built on Ansible, Homebrew, GNU Stow, Nushell,
             ML-KEM-768 PQC SSH, roaming Mosh + <code>tmux</code>, Secretive, and 4-tier root-owned PAM.
-            Clean public defaults live in <code>groundhog</code>; everything personal stays in your git-ignored
+            Shared defaults live in <code>groundhog</code>; personal config stays in your git-ignored
             <code>custom/</code> overlay.
           </p>
           <div class="hero-cta">
-            <a href="#demo" class="btn btn-primary">Watch the Tour</a>
-            <a href="#builder" class="btn btn-secondary">Build Your Overlay</a>
-            <a href="https://groundhog-agency.davebarton.cc/" class="btn btn-ghost" target="_blank" rel="noopener">Meet groundhog-agency ↗</a>
+            <a href="#demo" class="btn btn-primary">Watch the tour</a>
+            <a href="#builder" class="btn btn-secondary">Build your overlay</a>
+            <a href="https://groundhog-agency.davebarton.cc/" class="btn btn-ghost" target="_blank" rel="noopener">See groundhog-agency ↗</a>
           </div>
           <div class="install-bar">
             <span class="prompt-chevron" aria-hidden="true">&gt;</span>
@@ -107,8 +107,8 @@
     <!-- Narrated Showcase Video + Modular Animated CLI Demos -->
     <section id="demo" class="section container reveal">
       <div class="section-head">
-        <h2>From bare metal to a calm, hardened desk</h2>
-        <p>Hit play for the 20-second narrated tour (real terminal + live overlay builder + PiP checks), or click through the six interactive Ghostty scenes below at your own pace.</p>
+        <h2>From a fresh Mac to a working desk</h2>
+        <p>Watch the 20-second narrated tour (real terminal, live overlay builder, and PiP checks), or step through the six interactive Ghostty scenes below.</p>
       </div>
 
       <figure class="video-showcase">
@@ -131,20 +131,20 @@
       <div class="companion-band">
         <div class="companion-copy">
           <span class="mono-index">SIBLING PROJECT · OPTIONAL</span>
-          <h2>Want your AI agents to ship like a tidy little team?</h2>
+          <h2>Run coding agents with groundhog-agency</h2>
           <p>
-            Groundhog gives you a safe, repeatable Mac. When you also want Claude Code, Antigravity, or Codex
-            working through specs and PRs without ever touching your Git keys, pair it with
-            <strong>groundhog-agency</strong> — our standalone sibling harness.
+            Groundhog sets up a repeatable Mac. When you also want Claude Code, Antigravity, or Codex
+            working through specs and PRs without touching your Git keys, pair it with
+            groundhog-agency, a standalone sibling harness.
           </p>
           <p class="companion-note">
-            It works on any machine with plain <code>git</code> and <code>gh</code>, and clicks straight into
+            It works on any machine with plain <code>git</code> and <code>gh</code>, and integrates with
             Groundhog's 1-hour single-repo <code>agent-git</code> broker and offline <code>agent-box</code> containers
-            when you're ready for full guardrails.
+            when you want stricter isolation.
           </p>
           <div class="hero-cta">
             <a href="https://groundhog-agency.davebarton.cc/" class="btn btn-primary" target="_blank" rel="noopener">Explore groundhog-agency ↗</a>
-            <a href="https://github.com/gofastercloud/groundhog-agency" class="btn btn-secondary" target="_blank" rel="noopener">View Repo ↗</a>
+            <a href="https://github.com/gofastercloud/groundhog-agency" class="btn btn-secondary" target="_blank" rel="noopener">View repo ↗</a>
           </div>
         </div>
         <div class="companion-points">
@@ -152,20 +152,20 @@
             <span class="mono-index">01</span>
             <div>
               <strong>VCS-blind <code>.ws/t-&lt;N&gt;</code> CoW workspaces</strong>
-              <p>Subagents edit clean copies with zero <code>.git</code> metadata to mutate.</p>
+              <p>Subagents edit clean copies with no <code>.git</code> metadata to mutate.</p>
             </div>
           </div>
           <div class="companion-row">
             <span class="mono-index">02</span>
             <div>
               <strong>Zero-token <code>precheck.py</code> + offline <code>agent-box</code></strong>
-              <p>Deterministic tests and AST skip-guards run before a reviewer spends a single token.</p>
+              <p>Deterministic tests and AST skip-guards run before a reviewer spends a token.</p>
             </div>
           </div>
           <div class="companion-row">
             <span class="mono-index">03</span>
             <div>
-              <strong>Server-signed commits &amp; local Kanban</strong>
+              <strong>Server-signed commits and local Kanban</strong>
               <p>Publishes via GitHub GraphQL and tracks every repo in <code>~/.agency/board.db</code>.</p>
             </div>
           </div>
@@ -176,7 +176,7 @@
     <!-- Overlay Architecture Explorer -->
     <section id="layers" class="section container reveal">
       <div class="section-head">
-        <h2>Keep secrets private, pull upstream forever</h2>
+        <h2>Keep secrets private, pull upstream updates cleanly</h2>
         <p>Select a layer to inspect how Groundhog separates shared macOS defaults from your private <code>custom/</code> repository and untracked single-Mac overrides.</p>
       </div>
 
@@ -185,22 +185,22 @@
           <button class="layer-tab active" type="button" role="tab" aria-selected="true" data-layer="core">
             <span class="mono-index">01</span>
             <span>
-              <strong>Public Core (<code>groundhog</code>)</strong>
+              <strong>Public core (<code>groundhog</code>)</strong>
               <span class="layer-sub">Hardware-agnostic shell, PQC SSH, macOS defaults, OrbStack hardening, VS Code, and stdlib CLI.</span>
             </span>
           </button>
           <button class="layer-tab" type="button" role="tab" aria-selected="false" data-layer="custom">
             <span class="mono-index">02</span>
             <span>
-              <strong>Private Overlay (<code>custom/</code>)</strong>
-              <span class="layer-sub">Separate private Git repo — 9 opt-in flags, personal Brewfile, SSH hosts, Dock, and synced KB.</span>
+              <strong>Private overlay (<code>custom/</code>)</strong>
+              <span class="layer-sub">Separate private Git repo: 9 opt-in flags, personal Brewfile, SSH hosts, Dock, and synced KB.</span>
             </span>
           </button>
           <button class="layer-tab" type="button" role="tab" aria-selected="false" data-layer="local">
             <span class="mono-index">03</span>
             <span>
-              <strong>Machine Local (<code>*.local</code>)</strong>
-              <span class="layer-sub">Untracked single-Mac overrides — extra Brew entries, signing key, or temporary SSH hosts.</span>
+              <strong>Machine local (<code>*.local</code>)</strong>
+              <span class="layer-sub">Untracked single-Mac overrides: extra Brew entries, signing key, or temporary SSH hosts.</span>
             </span>
           </button>
         </div>
@@ -212,7 +212,7 @@
     <!-- Interactive custom/config.yml Builder -->
     <section id="builder" class="section container reveal">
       <div class="section-head">
-        <h2>Craft your <code>custom/config.yml</code></h2>
+        <h2>Build your <code>custom/config.yml</code></h2>
         <p>All 9 optional agent, hardware-auth, and remote-access flags stay opt-in so public defaults remain minimal. Toggle only what this Mac needs.</p>
       </div>
 
@@ -220,8 +220,8 @@
         <div class="builder-toggles">
           <label class="toggle-row">
             <span>
-              <strong>Claude Code Baseline</strong>
-              <span class="toggle-desc"><code>claude_code_enabled</code> — Seatbelt sandbox, denyRead secrets (incl. <code>~/.config/groundhog</code> &amp; <code>.env*</code>), ruff hook</span>
+              <strong>Claude Code baseline</strong>
+              <span class="toggle-desc"><code>claude_code_enabled</code>: Seatbelt sandbox, denyRead secrets (incl. <code>~/.config/groundhog</code> and <code>.env*</code>), ruff hook</span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="claude_code_enabled" checked>
             <span class="switch" aria-hidden="true"></span>
@@ -229,8 +229,8 @@
 
           <label class="toggle-row">
             <span>
-              <strong>Antigravity CLI Baseline</strong>
-              <span class="toggle-desc"><code>antigravity_enabled</code> — Templated <code>trustedWorkspaces</code> and <code>~/.gemini/config/skills/groundhog</code></span>
+              <strong>Antigravity CLI baseline</strong>
+              <span class="toggle-desc"><code>antigravity_enabled</code>: templated <code>trustedWorkspaces</code> and <code>~/.gemini/config/skills/groundhog</code></span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="antigravity_enabled" checked>
             <span class="switch" aria-hidden="true"></span>
@@ -238,8 +238,8 @@
 
           <label class="toggle-row">
             <span>
-              <strong>Codex CLI Baseline</strong>
-              <span class="toggle-desc"><code>codex_enabled</code> — <code>workspace-write</code> sandbox, network off, core env filtering, <code>~/.agents/skills/groundhog</code></span>
+              <strong>Codex CLI baseline</strong>
+              <span class="toggle-desc"><code>codex_enabled</code>: <code>workspace-write</code> sandbox, network off, core env filtering, <code>~/.agents/skills/groundhog</code></span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="codex_enabled">
             <span class="switch" aria-hidden="true"></span>
@@ -247,8 +247,8 @@
 
           <label class="toggle-row">
             <span>
-              <strong>Scoped GitHub App Broker</strong>
-              <span class="toggle-desc"><code>agent_git_enabled</code> — 1-hour single-repo <code>agent-git</code>/<code>agent-gh</code> tokens, signing-only key &amp; repo policies</span>
+              <strong>Scoped GitHub App broker</strong>
+              <span class="toggle-desc"><code>agent_git_enabled</code>: 1-hour single-repo <code>agent-git</code>/<code>agent-gh</code> tokens, signing-only key, and repo policies</span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="agent_git_enabled" checked>
             <span class="switch" aria-hidden="true"></span>
@@ -256,8 +256,8 @@
 
           <label class="toggle-row">
             <span>
-              <strong>Groundhog Agency Harness</strong>
-              <span class="toggle-desc"><code>agency_enabled</code> — 3 canonical skill paths, 5 wrappers (<code>agency-{install,dash,gtq,report,kb}</code>) + <code>.agents/ops.py</code> fallback</span>
+              <strong>Groundhog Agency harness</strong>
+              <span class="toggle-desc"><code>agency_enabled</code>: 3 canonical skill paths, 5 wrappers (<code>agency-{install,ops,board,gtq,kb}</code>), and synced KB</span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="agency_enabled" checked>
             <span class="switch" aria-hidden="true"></span>
@@ -266,7 +266,7 @@
           <label class="toggle-row">
             <span>
               <strong>Inbound PQC SSH</strong>
-              <span class="toggle-desc"><code>remote_login_enabled</code> — Deploys <code>050-hardening.conf</code> ahead of Apple defaults with ML-KEM-768 KEX</span>
+              <span class="toggle-desc"><code>remote_login_enabled</code>: deploys <code>050-hardening.conf</code> ahead of Apple defaults with ML-KEM-768 KEX</span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="remote_login_enabled">
             <span class="switch" aria-hidden="true"></span>
@@ -274,8 +274,8 @@
 
           <label class="toggle-row toggle-subrow" id="mosh-row">
             <span>
-              <strong>Mosh Roaming UDP Shell</strong>
-              <span class="toggle-desc"><code>mosh_enabled</code> — Pairs with <code>remote_login_enabled</code> for resilient roaming terminal sessions</span>
+              <strong>Mosh roaming UDP shell</strong>
+              <span class="toggle-desc"><code>mosh_enabled</code>: pairs with <code>remote_login_enabled</code> for roaming terminal sessions</span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="mosh_enabled" checked>
             <span class="switch" aria-hidden="true"></span>
@@ -283,8 +283,8 @@
 
           <label class="toggle-row">
             <span>
-              <strong>YubiKey FIDO2 Sudo &amp; SSH</strong>
-              <span class="toggle-desc"><code>yubikey_enabled</code> — Root-owned <code>/usr/local/lib/pam/pam_u2f.so</code> + relocated dylibs &amp; <code>/etc/Yubico/u2f_keys</code></span>
+              <strong>YubiKey FIDO2 sudo and SSH</strong>
+              <span class="toggle-desc"><code>yubikey_enabled</code>: root-owned <code>/usr/local/lib/pam/pam_u2f.so</code>, relocated dylibs, and <code>/etc/Yubico/u2f_keys</code></span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="yubikey_enabled">
             <span class="switch" aria-hidden="true"></span>
@@ -292,8 +292,8 @@
 
           <label class="toggle-row">
             <span>
-              <strong>Immurok Fingerprint Key</strong>
-              <span class="toggle-desc"><code>immurok_enabled</code> — Pins fill/auth defaults and gates <code>sudo_local</code> + <code>/etc/pam.d/authorization</code> on strong-key proof</span>
+              <strong>Immurok fingerprint key</strong>
+              <span class="toggle-desc"><code>immurok_enabled</code>: pins fill/auth defaults and gates <code>sudo_local</code> and <code>/etc/pam.d/authorization</code> on strong-key proof</span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="immurok_enabled">
             <span class="switch" aria-hidden="true"></span>
@@ -318,43 +318,43 @@
     <section id="security" class="section container reveal">
       <div class="section-head">
         <h2>Defence in depth without slowing you down</h2>
-        <p>Software deny lists alone are polite suggestions. Groundhog layers OS, hardware, container, PAM, and supply-chain walls underneath everyday work.</p>
+        <p>Software deny lists alone are easy to bypass. Groundhog layers OS, hardware, container, PAM, and supply-chain controls underneath everyday work.</p>
       </div>
 
       <div class="matrix-grid">
         <article class="matrix-cell">
           <span class="mono-index">01 · HARDWARE SSH</span>
-          <h3>Zero Private Keys on Disk</h3>
-          <p><strong>Secretive</strong> keeps SSH authentication and Git signing keys inside Apple's Secure Enclave, paired with <code>mlkem768x25519-sha256</code> PQC KEX, ChaCha20-Poly1305 AEAD, and <code>ForwardAgent no</code>.</p>
+          <h3>Zero private keys on disk</h3>
+          <p>Secretive keeps SSH authentication and Git signing keys inside Apple's Secure Enclave, paired with <code>mlkem768x25519-sha256</code> PQC KEX, ChaCha20-Poly1305 AEAD, and <code>ForwardAgent no</code>.</p>
         </article>
 
         <article class="matrix-cell">
           <span class="mono-index">02 · ROOT PAM</span>
-          <h3>4-Tier PAM &amp; Strong-Key Gating</h3>
-          <p><code>sudo_local</code> runs <code>pam_reattach</code> → <code>pam_immurok</code> → <code>pam_u2f</code> → <code>pam_tid</code> from root-owned <code>/usr/local/lib/pam/</code>, verified for UID 0 &amp; mode, gating <code>/etc/pam.d/authorization</code> on strong-key proof.</p>
+          <h3>4-tier PAM and strong-key gating</h3>
+          <p><code>sudo_local</code> runs <code>pam_reattach</code>, <code>pam_immurok</code>, <code>pam_u2f</code>, and <code>pam_tid</code> from root-owned <code>/usr/local/lib/pam/</code>, verified for UID 0 and mode, gating <code>/etc/pam.d/authorization</code> on strong-key proof.</p>
         </article>
 
         <article class="matrix-cell">
           <span class="mono-index">03 · CONTAINER SANDBOX</span>
-          <h3>Hardened Offline <code>agent-box</code></h3>
+          <h3>Hardened offline <code>agent-box</code></h3>
           <p>Runs non-root <code>--user 1000:1000</code> containers with <code>--network=none</code>, <code>--read-only</code>, <code>--cap-drop=ALL</code>, sensitive-dir mount guards, <code>.git:ro</code> overlay, and <code>--memory 4g --cpus 4</code> caps.</p>
         </article>
 
         <article class="matrix-cell">
           <span class="mono-index">04 · SUPPLY CHAIN</span>
-          <h3>4-Way 7-Day Package Cooldowns</h3>
+          <h3>4-way 7-day package cooldowns</h3>
           <p><code>uv</code> (<code>exclude-newer</code>), <code>mise</code> (<code>minimum_release_age</code>), <code>npm</code> (<code>min-release-age</code> + <code>ignore-scripts</code>), and <code>bun</code> (<code>~/.bunfig.toml</code>) wait 7 days before adopting fresh releases.</p>
         </article>
 
         <article class="matrix-cell">
           <span class="mono-index">05 · GITHUB BROKER</span>
-          <h3><code>agent-git</code> &amp; <code>agent-gh</code></h3>
-          <p>Dedicated signing-only key + 1-hour single-repo GitHub App tokens with blocked Git global overrides, push flag allowlists, and local + server-side <code>human-review</code> merge guards alongside <code>agency-gtq</code>.</p>
+          <h3><code>agent-git</code> and <code>agent-gh</code></h3>
+          <p>Dedicated signing-only key plus 1-hour single-repo GitHub App tokens with blocked Git global overrides, push flag allowlists, and local and server-side <code>human-review</code> merge guards alongside <code>agency-gtq</code>.</p>
         </article>
 
         <article class="matrix-cell">
           <span class="mono-index">06 · SAFE ADOPTION</span>
-          <h3><code>adopt</code>, <code>clean</code> &amp; <code>gwt</code></h3>
+          <h3><code>adopt</code>, <code>clean</code>, and <code>gwt</code></h3>
           <p>Existing Mac? <code>./groundhog adopt --apply</code> snapshots conflicts with a rollback manifest, skips detected secrets, restores cleanly with <code>clean --restore</code>, and runs parallel agents via <code>gwt add --sesh</code>.</p>
         </article>
       </div>
@@ -364,8 +364,8 @@
     <section class="cta-band">
       <div class="container cta-inner">
         <div>
-          <h2>Ready for your own Groundhog Day?</h2>
-          <p>Clone it, run <code>./groundhog init-custom</code>, verify with 185+ pytest &amp; 246+ shell checks, and test repeatability in a headless macOS VM with <code>make vm-test</code>.</p>
+          <h2>Set up your Mac with Groundhog</h2>
+          <p>Clone it, run <code>./groundhog init-custom</code>, verify with 185+ pytest and 246+ shell checks, and test repeatability in a headless macOS VM with <code>make vm-test</code>.</p>
         </div>
         <div class="hero-cta">
           <a href="https://github.com/gofastercloud/groundhog" class="btn btn-primary" target="_blank" rel="noopener">Get Groundhog on GitHub</a>
@@ -376,7 +376,7 @@
   </main>
 
   <footer class="site-footer container">
-    <p><strong>groundhog</strong> · MIT Licence · Built on Ansible, Homebrew, GNU Stow, Nushell, Ghostty, Neovim, Secretive &amp; OrbStack.</p>
+    <p><strong>groundhog</strong> · MIT Licence · Built on Ansible, Homebrew, GNU Stow, Nushell, Ghostty, Neovim, Secretive, and OrbStack.</p>
     <p class="footer-links">
       <a href="https://groundhog-agency.davebarton.cc/" target="_blank" rel="noopener">groundhog-agency ↗</a>
       <a href="https://github.com/gofastercloud/groundhog" target="_blank" rel="noopener">GitHub</a>
