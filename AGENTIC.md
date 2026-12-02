@@ -94,7 +94,7 @@ agent-box --net --memory 8g --image python:3.13-slim
 
 ## 5. Vendor-agnostic autonomous agency (`groundhog-agency`)
 
-Enable `agency_enabled: true` and `agent_git_enabled: true` to run `groundhog-agency/install.py --link-skills` (installing `agency-*` prefixed copies across the 3 canonical directories `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills`, plus cleaning legacy links), install the 5 Groundhog CLI wrappers (`agency-install`, `agency-dash`, `agency-gtq`, `agency-report`, `agency-kb`) — with `python3 -I .agents/ops.py` as the fallback when a standalone `agency-ops` wrapper is not installed — and back your cross-project BM25 knowledge base (`~/.agency-kb`) in `custom/agency-kb/` for cross-Mac sync:
+Enable `agency_enabled: true` and `agent_git_enabled: true` to run `groundhog-agency/install.py --link-skills` (installing `agency-*` prefixed copies across the 3 canonical directories `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills`, plus cleaning legacy links), install the 7 Groundhog CLI wrappers (`agency-install`, `agency-dash`, `agency-ops`, `agency-board`, `agency-gtq`, `agency-report`, `agency-kb`), and back your cross-project BM25 knowledge base (`~/.agency-kb`) in `custom/agency-kb/` for cross-Mac sync:
 
 ```nu
 # One-command repo onboarding (files, readiness pre-flight, CODEOWNERS, labels, signed ruleset, setup PR)
@@ -107,9 +107,10 @@ agency-dash up --vendor claude   # or --vendor codex
 agency-kb search "ffmpeg audio" --top 5
 agency-report
 
-# Deterministic orchestration fallback via .agents/ops.py (sync, pick, claim, ship, watch, digest, handoff)
-python3 -I .agents/ops.py watch
-python3 -I .agents/ops.py digest --days 7 --format markdown
+# Deterministic orchestration (sync, pick, claim, ship, watch, digest, handoff) & local board UI
+agency-ops watch
+agency-ops digest --days 7 --format markdown
+agency-board
 ```
 
 ### The 9-skill workflow
@@ -151,7 +152,7 @@ Map the three agency tiers onto whichever vendor you run (`medium` is the defaul
 
 All Wave 1–4 harness tools are Python 3.9+ stdlib-only (`python3 -I` safe) and run across Claude Code, Antigravity, and Codex:
 
-- **Deterministic orchestration (`ops.py`)**: replaces multi-turn shell glue with `sync`, `pick`, `claim`, `ship`, `watch`, `digest`, and `handoff` (invoked via `python3 -I .agents/ops.py` when a bare `agency-ops` wrapper is absent).
+- **Deterministic orchestration (`ops.py` / `board_ui.py`)**: replaces multi-turn shell glue with `agency-ops` (`sync`, `pick`, `claim`, `ship`, `watch`, `digest`, `handoff`) and launches the local board UI via `agency-board` (with `python3 -I .agents/ops.py` as a fallback outside Groundhog).
 - **Zero-token pre-review gate (`precheck.py`)**: checks out the ticket branch in a detached worktree, verifies `gtq.diff_problems` protected paths, `## Expected files` scope, skipped/deleted test regressions, and runs verification inside offline `agent-box`, handing `reviewer` a JSON receipt + filtered diff for a 1–2 turn fast-path audit.
 - **AST symbol mapping (`repomap.py`)**: `outline`, `map`, and `pack <N>` emit token-budgeted `symbol:start-end` maps so agents read only the lines they need.
 - **CLI output compression (`trim.py`)**: transparently caps noisy `pytest`, `make verify`, `git diff`, and `git status` output (auto-detecting `rtk` with stdlib fallback) while preserving exit codes and failure lines.
