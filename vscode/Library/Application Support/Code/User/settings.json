@@ -226,7 +226,7 @@
 	"gitlens.ai.model": "vscode",
 	"claudeCode.preferredLocation": "panel",
 	"workbench.editor.empty.hint": "hidden",
-	"terminal.external.osxExec": "Ghostty.app",
+	"terminal.external.osxExec": "Rex.app",
 	"terminal.integrated.fontLigatures.enabled": true,
 	"chat.fontFamily": "IoskeleyMonoTerm Nerd Font Mono",
 	"notebook.markup.fontFamily": "IoskeleyMonoTerm Nerd Font Mono",
