@@ -1,7 +1,7 @@
 git:
-  pagers:
+  diffRenderers:
     - colorArg: always
-      pager: delta --dark --paging=never
+      command: delta --dark --paging=never
 gui:
   showFileTree: true
   showRandomTip: false
@@ -26,5 +26,5 @@ gui:
       - "#cdd6f4" # text
     searchingActiveBorderColor:
       - "#f9e2af" # yellow
-  authorColors:
-    "*": "#b4befe" # lavender
+    authorColors:
+      "*": "#b4befe" # lavender
