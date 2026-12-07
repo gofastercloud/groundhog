@@ -224,7 +224,6 @@
 	"explorer.confirmDelete": false,
 	"python.analysis.typeCheckingMode": "strict",
 	"gitlens.ai.model": "vscode",
-	"claudeCode.preferredLocation": "panel",
 	"workbench.editor.empty.hint": "hidden",
 	"terminal.external.osxExec": "Rex.app",
 	"terminal.integrated.fontLigatures.enabled": true,

@@ -3,6 +3,6 @@
 
 # Examples:
 # brew "awscli"
-# cask "claude-code@latest"
+# cask "antigravity"
 # cask "steam"
 # mas "Xcode", id: 497799835

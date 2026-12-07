@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import json
 import os
 import re
 import shutil
@@ -15,11 +14,7 @@ import pytest
 
 from groundhog.cli import main
 from groundhog.config import STOW_PACKAGES, GroundhogPaths, expand_home, parse_manifest_lines
-from groundhog.helpers import (
-    extract_last_command_output,
-    merge_claude_settings,
-    merge_claude_settings_file,
-)
+from groundhog.helpers import extract_last_command_output
 from groundhog.ops import (
     STATIC_TARGETS,
     cmd_ansible,
@@ -137,81 +132,6 @@ def test_extract_last_command_output_oh_my_posh_and_plain() -> None:
     assert extract_last_command_output(plain_lines) == "file1.txt\nfile2.txt"
 
     assert extract_last_command_output(["only one prompt \uf105 "]) == ""
-
-
-def test_merge_claude_settings_preserves_user_prefs_and_is_idempotent(tmp_path: Path) -> None:
-    baseline = {
-        "sandbox": {"enabled": True, "allowUnsandboxedCommands": False},
-        "permissions": {
-            "deny": [
-                "Read(~/.ssh/**)",
-                "Edit(~/.ssh/**)",
-                "Bash(git push --force:*)",
-            ]
-        },
-        "hooks": {"PostToolUse": [{"matcher": "Edit", "hooks": [{"type": "command"}]}]},
-    }
-    current = {
-        "theme": "dark",
-        "permissions": {"deny": ["Read(~/.custom-secret/**)", "Read(~/.ssh/**)"]},
-        "sandbox": {"enabled": False, "allowUnsandboxedCommands": True},
-    }
-
-    merged, changed = merge_claude_settings(current, baseline)
-    assert changed is True
-    assert merged["theme"] == "dark"
-    assert merged["sandbox"] == {"enabled": True, "allowUnsandboxedCommands": False}
-    assert merged["permissions"]["deny"] == sorted(
-        [
-            "Bash(git push --force:*)",
-            "Edit(~/.ssh/**)",
-            "Read(~/.custom-secret/**)",
-            "Read(~/.ssh/**)",
-        ]
-    )
-    assert merged["hooks"]["PostToolUse"] == baseline["hooks"]["PostToolUse"]
-
-    # Second merge is a no-op
-    merged2, changed2 = merge_claude_settings(merged, baseline)
-    assert changed2 is False
-    assert merged2 == merged
-
-    # File-level helper writes mode 0600 and preserves existing PostToolUse hooks
-    baseline_path = tmp_path / "baseline.json"
-    target_path = tmp_path / "settings.json"
-    baseline_path.write_text(json.dumps(baseline), encoding="utf-8")
-    target_path.write_text(
-        json.dumps({"hooks": {"PostToolUse": [{"matcher": "Custom"}]}}),
-        encoding="utf-8",
-    )
-    assert merge_claude_settings_file(target_path, baseline_path) is True
-    assert (target_path.stat().st_mode & 0o777) == 0o600
-    saved = json.loads(target_path.read_text(encoding="utf-8"))
-    assert saved["hooks"]["PostToolUse"] == [{"matcher": "Custom"}]
-    assert merge_claude_settings_file(target_path, baseline_path) is False
-
-    # Merging sandbox.filesystem.denyRead preserves user entries and is idempotent
-    fs_baseline = {
-        **baseline,
-        "sandbox": {
-            "enabled": True,
-            "allowUnsandboxedCommands": False,
-            "filesystem": {"denyRead": ["~/.config/groundhog", "~/.ssh"]},
-        },
-    }
-    fs_current = {
-        "sandbox": {"filesystem": {"denyRead": ["~/.custom-vault", "~/.ssh"]}},
-    }
-    fs_merged, fs_changed = merge_claude_settings(fs_current, fs_baseline)
-    assert fs_changed is True
-    assert fs_merged["sandbox"]["filesystem"]["denyRead"] == [
-        "~/.config/groundhog",
-        "~/.custom-vault",
-        "~/.ssh",
-    ]
-    fs_merged2, fs_changed2 = merge_claude_settings(fs_merged, fs_baseline)
-    assert fs_changed2 is False
-    assert fs_merged2 == fs_merged
 
 
 def test_init_custom_and_verify_custom_end_to_end(tmp_path: Path) -> None:
@@ -356,7 +276,7 @@ def test_link_status_diff_capture_unlink_in_isolated_home(tmp_path: Path) -> Non
     assert not (home / ".zshrc").exists()
 
 
-def test_tui_menu_navigation_and_cli_merge_command(tmp_path: Path) -> None:
+def test_tui_menu_navigation() -> None:
     items = build_menu_items()
     state = MenuState(items)
     assert state.current.key == "ansible"
@@ -364,15 +284,6 @@ def test_tui_menu_navigation_and_cli_merge_command(tmp_path: Path) -> None:
     assert state.current.key == "check"
     state.move(-2)
     assert state.current.key == "quit"
-
-    baseline = tmp_path / "base.json"
-    target = tmp_path / "target.json"
-    baseline.write_text(
-        json.dumps({"permissions": {"deny": ["Read(~/.ssh/**)"]}}), encoding="utf-8"
-    )
-    rc = main(["merge-claude-settings", str(target), str(baseline)])
-    assert rc == 0
-    assert target.is_file()
 
 
 def test_cli_forwards_ansible_and_check_flags(
@@ -695,8 +606,6 @@ def test_docs_index_mounts_roots_and_has_no_broken_local_links() -> None:
     inspector.feed(index_html)
 
     assert "demo-root" in inspector.ids
-    assert "agency-companion" in inspector.ids
-    assert "https://groundhog-agency.davebarton.cc/" in index_html
 
     local_targets: list[str] = []
     for _attr, raw in inspector.links:
@@ -730,7 +639,7 @@ def test_docs_index_mounts_roots_and_has_no_broken_local_links() -> None:
         assert resolved.is_file(), f"Broken local ES module import in docs/app.js: {rel_import}"
 
 
-def test_docs_demos_defines_six_scenes_and_reduced_motion() -> None:
+def test_docs_demos_defines_five_scenes_and_reduced_motion() -> None:
     docs_dir = REPO_ROOT / "docs"
     demos_js = (docs_dir / "demos.js").read_text(encoding="utf-8")
     demos_css = (docs_dir / "demos.css").read_text(encoding="utf-8")
@@ -745,14 +654,14 @@ def test_docs_demos_defines_six_scenes_and_reduced_motion() -> None:
 
     scene_keys = re.findall(r"^  (?:'([^']+)'|([a-z0-9-]+)):\s*\{", scenes_body, flags=re.MULTILINE)
     parsed_keys = [quoted or bare for quoted, bare in scene_keys]
-    expected_scenes = ["bootstrap", "agency", "agentic", "pqc", "install-app", "adopt"]
+    expected_scenes = ["bootstrap", "agentic", "pqc", "install-app", "adopt"]
     assert parsed_keys == expected_scenes
 
     # Each scene defines label, caption, copy, and steps.
-    assert len(re.findall(r"^    label:\s*'", scenes_body, flags=re.MULTILINE)) == 6
-    assert len(re.findall(r"^    caption:\s*'", scenes_body, flags=re.MULTILINE)) == 6
-    assert len(re.findall(r"^    copy:\s*", scenes_body, flags=re.MULTILINE)) == 6
-    assert len(re.findall(r"^    steps:\s*\[", scenes_body, flags=re.MULTILINE)) == 6
+    assert len(re.findall(r"^    label:\s*'", scenes_body, flags=re.MULTILINE)) == 5
+    assert len(re.findall(r"^    caption:\s*'", scenes_body, flags=re.MULTILINE)) == 5
+    assert len(re.findall(r"^    copy:\s*", scenes_body, flags=re.MULTILINE)) == 5
+    assert len(re.findall(r"^    steps:\s*\[", scenes_body, flags=re.MULTILINE)) == 5
 
     # Reduced-motion handling in JS runtime and CSS.
     assert "export function mountDemos" in demos_js
@@ -923,8 +832,8 @@ def test_mobile_tmux_launcher_grouped_session_and_fallback(tmp_path: Path) -> No
     fake_tmux = fake_bin / "tmux"
     fake_tmux.write_text(
         "#!/bin/sh\n"
-        'printf "ENV:%s:%s:%s ARGS:%s\\n" '
-        '"${MOBILE:-}" "${CLAUDE_CODE_NO_FLICKER:-}" "${CLAUDE_CODE_TMUX_TRUECOLOR:-}" '
+        'printf "ENV:%s ARGS:%s\\n" '
+        '"${MOBILE:-}" '
         f'"$*" >> "{log_file}"\n'
         'if [ "$1" = "has-session" ]; then\n'
         '  exit "${FAKE_HAS_SESSION_RC:-1}"\n'
@@ -945,10 +854,10 @@ def test_mobile_tmux_launcher_grouped_session_and_fallback(tmp_path: Path) -> No
     assert res.returncode == 0, res.stderr
     lines = log_file.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 3
-    assert lines[0] == "ENV:1:1:1 ARGS:has-session -t main"
-    assert lines[1] == "ENV:1:1:1 ARGS:new-session -d -s main"
+    assert lines[0] == "ENV:1 ARGS:has-session -t main"
+    assert lines[1] == "ENV:1 ARGS:new-session -d -s main"
     assert re.fullmatch(
-        r"ENV:1:1:1 ARGS:new-session -t main -s mobile-\d+ ; set-option destroy-unattached on",
+        r"ENV:1 ARGS:new-session -t main -s mobile-\d+ ; set-option destroy-unattached on",
         lines[2],
     )
 
@@ -964,9 +873,9 @@ def test_mobile_tmux_launcher_grouped_session_and_fallback(tmp_path: Path) -> No
     assert res_existing.returncode == 0, res_existing.stderr
     existing_lines = log_file.read_text(encoding="utf-8").splitlines()
     assert len(existing_lines) == 2
-    assert existing_lines[0] == "ENV:1:1:1 ARGS:has-session -t main"
+    assert existing_lines[0] == "ENV:1 ARGS:has-session -t main"
     assert re.fullmatch(
-        r"ENV:1:1:1 ARGS:new-session -t main -s mobile-\d+ ; set-option destroy-unattached on",
+        r"ENV:1 ARGS:new-session -t main -s mobile-\d+ ; set-option destroy-unattached on",
         existing_lines[1],
     )
 
@@ -975,9 +884,7 @@ def test_mobile_tmux_launcher_grouped_session_and_fallback(tmp_path: Path) -> No
     local_bin.mkdir(parents=True)
     fake_shell = local_bin / "interactive-shell"
     fake_shell.write_text(
-        "#!/bin/sh\n"
-        'printf "FALLBACK:%s:%s:%s\\n" '
-        '"${MOBILE:-}" "${CLAUDE_CODE_NO_FLICKER:-}" "${CLAUDE_CODE_TMUX_TRUECOLOR:-}"\n',
+        '#!/bin/sh\nprintf "FALLBACK:%s\\n" "${MOBILE:-}"\n',
         encoding="utf-8",
     )
     fake_shell.chmod(0o755)
@@ -999,7 +906,7 @@ def test_mobile_tmux_launcher_grouped_session_and_fallback(tmp_path: Path) -> No
         check=False,
     )
     assert fallback.returncode == 0, fallback.stderr
-    assert fallback.stdout.strip() == "FALLBACK:1:1:1"
+    assert fallback.stdout.strip() == "FALLBACK:1"
 
 
 def test_zshrc_remote_auto_attach_guards(tmp_path: Path) -> None:
@@ -1018,9 +925,7 @@ def test_zshrc_remote_auto_attach_guards(tmp_path: Path) -> None:
     local_bin.mkdir(parents=True)
     marker = local_bin / "mobile-tmux"
     marker.write_text(
-        "#!/bin/sh\n"
-        'printf "MOBILE_TMUX_EXEC:%s:%s:%s\\n" '
-        '"${MOBILE:-}" "${CLAUDE_CODE_NO_FLICKER:-}" "${CLAUDE_CODE_TMUX_TRUECOLOR:-}"\n',
+        '#!/bin/sh\nprintf "MOBILE_TMUX_EXEC:%s\\n" "${MOBILE:-}"\n',
         encoding="utf-8",
     )
     marker.chmod(0o755)
@@ -1040,8 +945,7 @@ def test_zshrc_remote_auto_attach_guards(tmp_path: Path) -> None:
                     zsh_bin,
                     "-i",
                     "-c",
-                    'printf "ZSH_STAYED:%s:%s:%s\\n" '
-                    '"${MOBILE:-}" "${CLAUDE_CODE_NO_FLICKER:-}" "${CLAUDE_CODE_TMUX_TRUECOLOR:-}"',
+                    'printf "ZSH_STAYED:%s\\n" "${MOBILE:-}"',
                 ],
                 stdin=slave_fd,
                 stdout=slave_fd,
@@ -1084,9 +988,9 @@ def test_zshrc_remote_auto_attach_guards(tmp_path: Path) -> None:
     assert "ZSH_STAYED:" in in_tmux_out
     assert "MOBILE_TMUX_EXEC:" not in in_tmux_out
 
-    # MOBILE=1 with NO_TMUX=1 exports Claude Code tmux/no-flicker flags without execing
+    # MOBILE=1 with NO_TMUX=1 preserves MOBILE=1 without execing
     mobile_env_out = _run_interactive_pty({"MOBILE": "1", "NO_TMUX": "1"})
-    assert "ZSH_STAYED:1:1:1" in mobile_env_out
+    assert "ZSH_STAYED:1" in mobile_env_out
     assert "MOBILE_TMUX_EXEC:" not in mobile_env_out
 
     # Non-interactive shell with SSH_CONNECTION does not exec mobile-tmux
@@ -1105,51 +1009,3 @@ def test_zshrc_remote_auto_attach_guards(tmp_path: Path) -> None:
     assert non_interactive.returncode == 0
     assert non_interactive.stdout.strip() == "NON_INTERACTIVE_OK"
     assert "MOBILE_TMUX_EXEC:" not in non_interactive.stdout
-
-
-def test_single_runtime_agency_docs_are_current() -> None:
-    stale_tokens = (
-        "agency-dash",
-        "agency-report",
-        "agy_hooks.py",
-        "agy_plugins.py",
-        "harness/.claude/hooks/",
-    )
-    for name in ("AGENTIC.md", "README.md", "SECURITY.md"):
-        content = (REPO_ROOT / name).read_text(encoding="utf-8")
-        for token in stale_tokens:
-            assert token not in content, f"{name} still references stale token {token!r}"
-
-    agentic = (REPO_ROOT / "AGENTIC.md").read_text(encoding="utf-8")
-    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    security = (REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8")
-
-    for shim in ("agency-install", "agency-ops", "agency-board", "agency-gtq", "agency-kb"):
-        assert shim in agentic, f"AGENTIC.md missing wrapper {shim!r}"
-    assert "agency-{install,ops,board,gtq,kb}" in readme
-
-    for skill in (
-        "/agency-research",
-        "/agency-architect",
-        "/agency-spec",
-        "/agency-next",
-        "/agency-next-all",
-        "/agency-full-auto",
-        "agency-frontend-design",
-        "/agency-retro",
-        "/agency-handoff",
-    ):
-        assert skill in agentic, f"AGENTIC.md missing skill {skill!r}"
-        assert skill in readme, f"README.md missing skill {skill!r}"
-
-    for required in (
-        "harness/tools/",
-        "harness/runtime/",
-        "hooks.py",
-        "plugins.py",
-        ".ws/t-<N>",
-    ):
-        assert required in agentic, f"AGENTIC.md missing {required!r}"
-
-    for required in ("guards.py", "hooks.py", "precheck.py", "workspace.py", ".ws/t-<N>"):
-        assert required in security, f"SECURITY.md missing {required!r}"

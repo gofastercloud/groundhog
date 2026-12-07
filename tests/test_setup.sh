@@ -151,8 +151,6 @@ assert_not_contains "$LAUNCHER_TEMPLATE" 'sesh connect main'
 [[ -f "$MOBILE_LAUNCHER_TEMPLATE" ]] || fail "missing $MOBILE_LAUNCHER_TEMPLATE"
 assert_contains "$MOBILE_LAUNCHER_TEMPLATE" '/opt/homebrew/bin'
 assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'export MOBILE=1'
-assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'export CLAUDE_CODE_NO_FLICKER=1'
-assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'export CLAUDE_CODE_TMUX_TRUECOLOR=1'
 assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'tmux has-session -t main'
 assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'tmux new-session -d -s main'
 assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'tmux new-session -t main -s "mobile-$$"'
@@ -160,8 +158,6 @@ assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'destroy-unattached on'
 assert_contains "$DEV_TOOLS_ROLE" 'dest: "{{ home_dir }}/.local/bin/mobile-tmux"'
 assert_contains "$DEV_TOOLS_ROLE" 'src: mobile-tmux.j2'
 assert_contains "$ZSHRC" 'mosh-server'
-assert_contains "$ZSHRC" 'CLAUDE_CODE_NO_FLICKER=1'
-assert_contains "$ZSHRC" 'CLAUDE_CODE_TMUX_TRUECOLOR=1'
 assert_contains "$ZSHRC" 'NO_TMUX'
 assert_contains "$ZSHRC" 'exec "$HOME/.local/bin/mobile-tmux"'
 
@@ -185,14 +181,12 @@ else
 fi
 gitignore_err=""
 git -C "$gitignore_root" check-ignore -q "custom/config.yml" || gitignore_err="custom/ overlay must be gitignored"
-[[ -n "$gitignore_err" ]] || git -C "$gitignore_root" check-ignore -q ".ws/t-89/file" || gitignore_err=".ws/ workspaces must be gitignored"
 [[ -n "$gitignore_err" ]] || git -C "$gitignore_root" check-ignore -q "vscode/Library/Application Support/Code/User/globalStorage/state.vscdb" || gitignore_err="VS Code storage must be gitignored"
 if [[ -z "$gitignore_err" ]] && git -C "$gitignore_root" check-ignore -q "vscode/Library/Application Support/Code/User/settings.json"; then
     gitignore_err="VS Code settings.json must stay tracked"
 fi
 [[ -z "$gitignore_tmp" ]] || rm -rf "$gitignore_tmp"
 [[ -z "$gitignore_err" ]] || fail "$gitignore_err"
-assert_contains "$ROOT/.gitignore" '.ws/'
 
 # Supply-chain cooldowns (uv, mise, npm, bun) & global Git hardening
 assert_contains "$ROOT/ansible/roles/dev_tools/templates/uv.toml.j2" 'exclude-newer = "7 days"'
@@ -229,54 +223,17 @@ assert_contains "$DEV_TOOLS_ROLE" 'cmd: mise install --yes'
 assert_contains "$DEFAULT_VARS" 'remote_login_enabled: false'
 assert_contains "$DEFAULT_VARS" 'yubikey_enabled: false'
 assert_contains "$DEFAULT_VARS" 'immurok_enabled: false'
-assert_contains "$DEFAULT_VARS" 'claude_code_enabled: false'
 assert_contains "$DEFAULT_VARS" 'antigravity_enabled: false'
-assert_contains "$DEFAULT_VARS" 'codex_enabled: false'
 assert_contains "$DEFAULT_VARS" 'agent_git_enabled: false'
-assert_contains "$DEFAULT_VARS" 'agency_enabled: false'
-[[ -f "$ROOT/ansible/roles/agency/tasks/main.yml" ]] || fail "missing ansible/roles/agency/tasks/main.yml"
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'agency-{install,ops,board,gtq,kb}'
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-install, script: "{{ agency_repo_dir }}/install.py", extra: ""}'
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-ops, script: "{{ agency_repo_dir }}/harness/tools/ops.py", extra: ""}'
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-board, script: "{{ agency_repo_dir }}/harness/tools/board_ui.py", extra: ""}'
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '{name: agency-gtq, script: "{{ agency_repo_dir }}/harness/tools/gtq.py", extra: ""}'
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'name: agency-kb'
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'script: "{{ agency_repo_dir }}/harness/tools/kb.py"'
-assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'harness/.claude/hooks/'
-assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'agency-dash'
-assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" 'agency-report'
-assert_contains "$ROOT/ansible/roles/agency/tasks/main.yml" "agency_repo_dir ~ '/install.py', '--link-skills'"
-assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '/.gemini/antigravity/skills'
-assert_not_contains "$ROOT/ansible/roles/agency/tasks/main.yml" '/.codex/skills'
 assert_contains "$ROOT/ansible/roles/antigravity/tasks/main.yml" 'dest: "{{ home_dir }}/.gemini/config/skills/groundhog"'
 assert_contains "$ROOT/ansible/roles/antigravity/tasks/main.yml" 'Remove legacy Groundhog symlink from ~/.gemini/antigravity/skills'
-assert_contains "$ROOT/ansible/roles/codex/tasks/main.yml" 'dest: "{{ home_dir }}/.agents/skills/groundhog"'
-assert_contains "$ROOT/ansible/roles/codex/tasks/main.yml" 'Remove legacy Groundhog symlink from ~/.codex/skills'
-assert_contains "$ROOT/ansible/roles/agent_git/tasks/main.yml" '{{ home_dir }}/.agents/skills'
+assert_contains "$ROOT/ansible/roles/agent_git/tasks/main.yml" 'dest: "{{ home_dir }}/.gemini/config/skills/agent-git"'
 assert_contains "$ROOT/ansible/roles/agent_git/tasks/main.yml" 'Remove legacy agent-git symlinks from retired skill directories'
-CLAUDE_TEMPLATE="$ROOT/ansible/roles/claude_code/templates/baseline-settings.json.j2"
-assert_contains "$CLAUDE_TEMPLATE" '"allowUnsandboxedCommands": false'
-assert_contains "$CLAUDE_TEMPLATE" '"denyRead": ['
-assert_contains "$CLAUDE_TEMPLATE" '"~/.config/groundhog"'
-assert_contains "$CLAUDE_TEMPLATE" '"Read(~/.config/groundhog/**)"'
-assert_contains "$CLAUDE_TEMPLATE" '"Edit(~/.config/groundhog/**)"'
-assert_contains "$CLAUDE_TEMPLATE" '"Write(~/.config/groundhog/**)"'
-assert_contains "$CLAUDE_TEMPLATE" '"Read(./**/.env)"'
-assert_contains "$CLAUDE_TEMPLATE" '"Read(./**/.env.*)"'
-assert_contains "$CLAUDE_TEMPLATE" 'ruff format -q -- \"$f\"'
-assert_contains "$CLAUDE_TEMPLATE" '"Bash(git push --force-with-lease:*)"'
-assert_contains "$CLAUDE_TEMPLATE" '"Edit(~/.ssh/**)"'
-assert_contains "$CLAUDE_TEMPLATE" '"Write(~/.aws/**)"'
 assert_contains "$ROOT/ansible/roles/antigravity/templates/agy-settings.json.j2" 'antigravity_trusted_workspaces'
-CODEX_TEMPLATE="$ROOT/ansible/roles/codex/templates/config.toml.j2"
-assert_contains "$CODEX_TEMPLATE" 'approval_policy = "on-request"'
-assert_contains "$CODEX_TEMPLATE" 'sandbox_mode = "workspace-write"'
-assert_contains "$CODEX_TEMPLATE" 'network_access = false'
-assert_contains "$CODEX_TEMPLATE" 'inherit = "core"'
-assert_contains "$CODEX_TEMPLATE" 'ignore_default_excludes = false'
 assert_contains "$ROOT/nushell/Library/Application Support/nushell/autoload/git.nu" '.worktreeinclude'
 assert_contains "$ROOT/nushell/Library/Application Support/nushell/autoload/orb.nu" 'def --wrapped agent-box'
-[[ -f "$ROOT/AGENTIC.md" ]] || fail "missing AGENTIC.md"
+[[ -f "$AGENTIC" ]] || fail "missing AGENTIC.md"
+assert_contains "$AGENTIC" 'antigravity_enabled'
 [[ -f "$ROOT/CHANGELOG.md" ]] || fail "missing CHANGELOG.md"
 [[ -f "$ROOT/skills/groundhog/SKILL.md" ]] || fail "missing skills/groundhog/SKILL.md"
 assert_contains "$ROOT/skills/groundhog/SKILL.md" 'name: groundhog'
@@ -295,7 +252,6 @@ assert_contains "$ROOT/docs/index.html" 'href="style.css"'
 assert_contains "$ROOT/docs/index.html" 'href="demos.css"'
 assert_contains "$ROOT/docs/index.html" 'src="app.js"'
 assert_contains "$ROOT/docs/index.html" 'images/groundhog-logo.jpg'
-assert_contains "$ROOT/docs/index.html" 'https://groundhog-agency.davebarton.cc/'
 assert_contains "$ROOT/docs/app.js" './demos.js'
 assert_contains "$DEFAULT_VARS" 'docker.expose_ports_to_lan: "false"'
 assert_contains "$DEFAULT_VARS" 'betterdisplay_shortcuts:'
@@ -350,7 +306,7 @@ assert_contains "$TMUX_CONF" 'set -g escape-time 10'
 assert_not_contains "$TMUX_CONF" 'set -g escape-time 0'
 assert_contains "$TMUX_CONF" 'setw -g aggressive-resize on'
 assert_contains "$TMUX_CONF" 'setw -g window-size latest'
-assert_contains "$TMUX_CONF" 'set -ga update-environment " MOBILE CLAUDE_CODE_NO_FLICKER CLAUDE_CODE_TMUX_TRUECOLOR"'
+assert_contains "$TMUX_CONF" 'set -ga update-environment " MOBILE"'
 assert_contains "$TMUX_CONF" 'set-hook -g client-attached'
 assert_contains "$TMUX_CONF" 'set-hook -g client-detached'
 assert_not_contains "$TMUX_MOBILE_CONF" 'source-file ~/.tmux.conf'
@@ -395,7 +351,6 @@ for f in AGENTS.md README.md .gitignore .pre-commit-config.yaml config.yml Brewf
     [[ -f "$ROOT/custom.example/$f" ]] || fail "missing custom.example/$f"
 done
 [[ -f "$ROOT/AGENTS.md" ]] || fail "missing AGENTS.md"
-[[ -f "$ROOT/CLAUDE.md" ]] || fail "missing CLAUDE.md"
 
 # Docs-drift guard: every opt-in feature flag in default.config.yml must be documented in README.md.
 while IFS= read -r flag; do
@@ -407,8 +362,6 @@ done < <(grep -Eo '^[a-z0-9_]+_enabled:' "$DEFAULT_VARS" | tr -d ':')
 assert_contains "$ROOT/scripts/vm_test.sh" '${TAG_ARGS[@]+"${TAG_ARGS[@]}"}'
 assert_not_contains "$ROOT/scripts/vm_test.sh" "' _ \"\${TAG_ARGS[@]}\""
 assert_contains "$ROOT/scripts/vm_test.sh" 'PASSED=true'
-assert_contains "$ROOT/scripts/vm_test.sh" '--exclude=".agents"'
-assert_contains "$ROOT/scripts/vm_test.sh" '--exclude="STATUS.md"'
 assert_contains "$ROOT/Makefile" 'verify: python precommit'
 assert_contains "$ROOT/ansible/bootstrap.sh" '${ANSIBLE_ARGS[@]+"${ANSIBLE_ARGS[@]}"}'
 assert_not_contains "$ROOT/ansible/bootstrap.sh" 'ansible "${ANSIBLE_ARGS[@]}"'
@@ -502,8 +455,6 @@ if command -v tmux >/dev/null; then
         grep -qx 'latest' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux window-size must be latest"; }
         grep -qx 'on' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux aggressive-resize must be on"; }
         grep -Fq 'MOBILE' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux update-environment missing MOBILE"; }
-        grep -Fq 'CLAUDE_CODE_NO_FLICKER' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux update-environment missing CLAUDE_CODE_NO_FLICKER"; }
-        grep -Fq 'CLAUDE_CODE_TMUX_TRUECOLOR' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux update-environment missing CLAUDE_CODE_TMUX_TRUECOLOR"; }
         grep -Fq 'client-attached' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux missing client-attached hook"; }
         grep -Fq 'client-detached' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux missing client-detached hook"; }
     fi
@@ -529,8 +480,6 @@ assert_contains "$README" 'Unicode (UTF-8)'
 assert_contains "$README" 'xterm-256color'
 assert_contains "$README" 'GPU Acceleration'
 assert_contains "$README" 'mobile-tmux'
-assert_contains "$README" 'CLAUDE_CODE_NO_FLICKER=1'
-assert_contains "$README" 'CLAUDE_CODE_TMUX_TRUECOLOR=1'
 assert_contains "$README" 'Ctrl-a d'
 assert_contains "$README" 'Ctrl-a n'
 assert_contains "$README" 'Ctrl-a p'
@@ -539,29 +488,6 @@ assert_contains "$README" 'Ctrl-a T'
 assert_contains "$README" 'Ctrl-l'
 assert_contains "$README" 'NO_TMUX=1'
 assert_not_contains "$README" '/Users/'
-
-# Single-runtime groundhog-agency documentation checks
 [[ -f "$SECURITY" ]] || fail "missing SECURITY.md"
-for doc in "$AGENTIC" "$README" "$SECURITY"; do
-    for stale in agency-dash agency-report agy_hooks.py agy_plugins.py 'harness/.claude/hooks/'; do
-        assert_not_contains "$doc" "$stale"
-    done
-done
-for shim in agency-install agency-ops agency-board agency-gtq agency-kb; do
-    assert_contains "$AGENTIC" "$shim"
-done
-assert_contains "$README" 'agency-{install,ops,board,gtq,kb}'
-for skill in /agency-research /agency-architect /agency-spec /agency-next /agency-next-all /agency-full-auto agency-frontend-design /agency-retro /agency-handoff; do
-    assert_contains "$AGENTIC" "$skill"
-    assert_contains "$README" "$skill"
-done
-assert_contains "$AGENTIC" 'harness/tools/'
-assert_contains "$AGENTIC" 'harness/runtime/'
-assert_contains "$AGENTIC" 'hooks.py'
-assert_contains "$AGENTIC" 'plugins.py'
-assert_contains "$AGENTIC" '.ws/t-<N>'
-assert_contains "$SECURITY" 'guards.py'
-assert_contains "$SECURITY" 'hooks.py'
-assert_contains "$SECURITY" '.ws/t-<N>'
 
 echo "Configuration checks passed"

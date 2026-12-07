@@ -31,26 +31,18 @@
     - git
     - gh
 
-- name: Ensure user agent skills directories exist for agent-git skill
+- name: Ensure Antigravity user skills directory exists for agent-git skill
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ home_dir }}/.gemini/config/skills"
     state: directory
     mode: "0755"
-  loop:
-    - "{{ home_dir }}/.claude/skills"
-    - "{{ home_dir }}/.gemini/config/skills"
-    - "{{ home_dir }}/.agents/skills"
 
-- name: Link agent-git skill into Claude, Antigravity, and Codex
+- name: Link agent-git skill into Antigravity
   ansible.builtin.file:
     src: "{{ dotfiles_dir }}/skills/agent-git"
-    dest: "{{ item }}/agent-git"
+    dest: "{{ home_dir }}/.gemini/config/skills/agent-git"
     state: link
     force: true
-  loop:
-    - "{{ home_dir }}/.claude/skills"
-    - "{{ home_dir }}/.gemini/config/skills"
-    - "{{ home_dir }}/.agents/skills"
 
 - name: Check legacy agent-git skill symlinks
   ansible.builtin.stat:
@@ -59,7 +51,9 @@
   register: agent_git_legacy_skills
   loop:
     - "{{ home_dir }}/.gemini/antigravity/skills/agent-git"
+    - "{{ home_dir }}/.claude/skills/agent-git"
     - "{{ home_dir }}/.codex/skills/agent-git"
+    - "{{ home_dir }}/.agents/skills/agent-git"
 
 - name: Remove legacy agent-git symlinks from retired skill directories
   ansible.builtin.file:
