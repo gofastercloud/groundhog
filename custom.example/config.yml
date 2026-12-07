@@ -4,12 +4,8 @@
 # Enable optional hardware, agent, or inbound SSH modules:
 # remote_login_enabled: true
 # mosh_enabled: true
-# claude_code_enabled: true
 # antigravity_enabled: true
-# codex_enabled: true
 # agent_git_enabled: true
-# agency_enabled: true
-# agency_repo_dir: "{{ home_dir }}/Code/projects/groundhog-agency"
 # yubikey_enabled: true
 # immurok_enabled: true
 

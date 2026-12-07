@@ -1,5 +1,5 @@
 // Groundhog interactive docs — Header scroll state, restrained Three.js backdrop,
-// scroll reveals, modular demo + agency mounts, layer explorer & custom/config.yml builder.
+// scroll reveals, modular demo mounts, layer explorer & custom/config.yml builder.
 
 import { mountDemos } from './demos.js';
 
@@ -163,7 +163,6 @@ const LAYERS = {
 ├── gitconfig           # Personal user.name & user.email
 ├── links.conf          # SSH hosts, keys, AWS & agent files
 ├── copies.conf         # App-managed copies (link / capture)
-├── agency-kb/          # Cross-project BM25 markdown KB
 └── tasks.yml           # Private Ansible tasks (--tags custom)`,
     note: 'Run ./groundhog init-custom once to scaffold and push your own private overlay.',
   },
@@ -221,11 +220,8 @@ function updateYamlPreview() {
     '---',
     '# custom/config.yml: private Groundhog overlay',
     '',
-    `claude_code_enabled: ${flags.claude_code_enabled}`,
     `antigravity_enabled: ${flags.antigravity_enabled}`,
-    `codex_enabled: ${flags.codex_enabled}`,
     `agent_git_enabled: ${flags.agent_git_enabled}`,
-    `agency_enabled: ${flags.agency_enabled}`,
     `remote_login_enabled: ${flags.remote_login_enabled}`,
   ];
   if (flags.remote_login_enabled) {
@@ -248,22 +244,6 @@ function updateYamlPreview() {
       '# Per-repo merge policies (default: autonomous):',
       'agent_git_repo_policies:',
       '  your-org/sensitive-repo: human-review',
-    );
-  }
-
-  if (flags.agency_enabled) {
-    lines.push(
-      '',
-      'agency_repo_dir: "{{ home_dir }}/Code/projects/groundhog-agency"',
-    );
-  }
-
-  if (flags.claude_code_enabled) {
-    lines.push(
-      '',
-      '# Extra private directories blocked from Claude Code reads:',
-      'claude_code_extra_deny:',
-      '  - "Read(~/.work-secrets/**)"',
     );
   }
 

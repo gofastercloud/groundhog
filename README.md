@@ -151,7 +151,7 @@ macOS stops scripts from granting privacy permissions, creating Secure Enclave k
 - Editors and runtimes: Neovim (`lazy.nvim`), VS Code (`settings.json`, `keybindings.json`, 24 extensions, and `duti` code/text file associations), `uv` for Python (7-day `exclude-newer` cooldown, `pip` blocked outside virtualenvs), `mise` for Node (7-day `minimum_release_age` cooldown), `npm` (`ignore-scripts=true` + 7-day `min-release-age`), `bun` (`~/.bunfig.toml`: 7-day `minimumReleaseAge = 604800`), `ruff`, `ty`, `pyright`, and `go`.
 - Desktop app defaults: OrbStack (`docker.expose_ports_to_lan=false`, `machines.expose_ports_to_lan=false`, `ssh.expose_port=false`), Shottr (`Cmd+Shift+3/4/5` + OCR, telemetry off), and BetterDisplay (portable DDC shortcut, Sparkle profile info off).
 - Security: PQC-first SSH (`mlkem768x25519-sha256`), AEAD-only ciphers, ETM-only MACs, Secretive agent integration, root-owned PAM staging under `/usr/local/lib/pam/` (with UID 0 and non-writable checks in `check_pam_modules.yml`), macOS Application Firewall with Stealth Mode, AirPlay Receiver and AirDrop discoverability off, 60-second `sudo` cache, private `~/.cache/groundhog/finalise.sh` (`0700`), global Git `init.templateDir` Gitleaks hook, and local pre-commit/pre-push secret scanning.
-- Autonomous agent stack: hardened baselines for Claude Code, Antigravity, and Codex (canonical skill directories `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills`); repo-scoped 1-hour GitHub App broker (`agent-git` / `agent-gh`) with dedicated signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`); pre-baked offline `groundhog-agent-box` containers (`agent-box -- make verify`, `--user 1000:1000`, `.git:ro`, sensitive-dir mount guards, auto-starting OrbStack); and opt-in single-runtime [`groundhog-agency`](https://github.com/gofastercloud/groundhog-agency) integration (all 9 skills `/agency-research`, `/agency-architect`, `/agency-spec`, `/agency-next`, `/agency-next-all`, `/agency-full-auto`, `agency-frontend-design`, `/agency-retro`, `/agency-handoff`; `harness/tools/` and `harness/runtime/` deterministic tools `ops.py`, `workspace.py` (`.ws/t-<N>` CoW workspaces), `precheck.py`, `repomap.py`, `trim.py`, `guards.py`, `hooks.py`, `plugins.py`, and `.agents/workflows/`; the 5 Groundhog-installed wrappers `agency-{install,ops,board,gtq,kb}`; gated `--required-check` auto-merge rulesets; and a cross-project BM25 knowledge base synced via `custom/agency-kb/`). See [AGENTIC.md](AGENTIC.md).
+- Autonomous agent stack: hardened baseline for Antigravity (`~/.gemini/config/skills` and templated `trustedWorkspaces`); repo-scoped 1-hour GitHub App broker (`agent-git` / `agent-gh`) with dedicated signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`); and pre-baked offline `groundhog-agent-box` containers (`agent-box -- make verify`, `--user 1000:1000`, `.git:ro`, sensitive-dir mount guards, auto-starting OrbStack). See [AGENTIC.md](AGENTIC.md).
 
 ### Optional feature flags
 
@@ -161,11 +161,8 @@ Off by default in `ansible/vars/default.config.yml`; turn on what you use in `cu
 |------|---------|--------------|
 | `remote_login_enabled` | `false` | Enables macOS Remote Login with `/etc/ssh/sshd_config.d/050-hardening.conf` (loads ahead of Apple's `100-macos.conf` so PQC KEX wins) |
 | `mosh_enabled` | `true` | Allows Homebrew `mosh-server` through the firewall when `remote_login_enabled` is on |
-| `claude_code_enabled` | `false` | Merges Seatbelt sandboxing (`sandbox.filesystem.denyRead`), widened secret-path (including `~/.config/groundhog/**`) and force-push deny rules, and a `ruff` hook into `~/.claude/settings.json`, and links `skills/groundhog` into `~/.claude/skills` |
 | `antigravity_enabled` | `false` | Templates `~/.gemini/antigravity-cli/settings.json` with `trustedWorkspaces`, links `skills/groundhog` into `~/.gemini/config/skills`, and cleans legacy `~/.gemini/antigravity/skills/groundhog` links |
-| `codex_enabled` | `false` | Scaffolds hardened `~/.codex/config.toml` (`workspace-write` sandbox, `network_access = false`, `core` env filtering), links `skills/groundhog` into `~/.agents/skills`, and cleans legacy `~/.codex/skills/groundhog` links |
-| `agent_git_enabled` | `false` | Configures `~/.config/groundhog/agent-git.json`, installs `agent-git`/`agent-gh` 1-hour single-repo GitHub App wrappers, links `skills/agent-git` into `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills`, and cleans legacy skill links |
-| `agency_enabled` | `false` | Delegates to `groundhog-agency/install.py --link-skills` to install `agency-*` copies across `~/.gemini/config/skills` and `~/.agents/skills`, installs `agency-{install,ops,board,gtq,kb}` wrappers, and symlinks `~/.agency-kb` into `custom/agency-kb/` |
+| `agent_git_enabled` | `false` | Configures `~/.config/groundhog/agent-git.json`, installs `agent-git`/`agent-gh` 1-hour single-repo GitHub App wrappers, links `skills/agent-git` into `~/.gemini/config/skills`, and cleans legacy skill links |
 | `yubikey_enabled` | `false` | Enables the `yubikey` role and stages root-owned `/usr/local/lib/pam/pam_u2f.so` (+ relocated dylibs) and `/etc/Yubico/u2f_keys` (`0400`) once `~/.config/Yubico/u2f_keys` exists |
 | `immurok_enabled` | `false` | Pins `immurok` defaults (SSH agent/Quick Fill off, password fill/authorisation on) and gates `pam_immurok` in `sudo_local` and `/etc/pam.d/authorization` on strong-key auth |
 
@@ -191,9 +188,9 @@ Create a server entry in Prompt 3 pointing at your Mac's Tailscale hostname (or 
 ### How auto-attach works
 
 - Interactive Mosh and SSH logins (when `$TMUX` and `$NO_TMUX` are unset) automatically `exec ~/.local/bin/mobile-tmux`.
-- `mobile-tmux` exports `MOBILE=1`, `CLAUDE_CODE_NO_FLICKER=1`, and `CLAUDE_CODE_TMUX_TRUECOLOR=1`, creates a detached `main` session if none exists, and attaches a grouped session (`mobile-<pid>` with `destroy-unattached on`) linked to `main`. Because `tmux` uses `window-size latest` and `aggressive-resize on`, your phone or iPad resizes cleanly without shrinking desktop windows.
+- `mobile-tmux` exports `MOBILE=1`, creates a detached `main` session if none exists, and attaches a grouped session (`mobile-<pid>` with `destroy-unattached on`) linked to `main`. Because `tmux` uses `window-size latest` and `aggressive-resize on`, your phone or iPad resizes cleanly without shrinking desktop windows.
 - `tmux` `client-attached` and `client-detached` hooks switch to the compact plain-ASCII status bar (`~/.tmux.mobile.conf`, no Nerd Font glyphs required) while a mobile client is attached, and restore the full Catppuccin Mocha desktop bar once all mobile clients detach.
-- Panes launch Nushell (`~/.local/bin/interactive-shell`) with a plain `user@host:path` mobile prompt (`MOBILE=1`), while `CLAUDE_CODE_NO_FLICKER=1` and `CLAUDE_CODE_TMUX_TRUECOLOR=1` prevent screen flicker and preserve 24-bit colour when running Claude Code inside `tmux`.
+- Panes launch Nushell (`~/.local/bin/interactive-shell`) with a plain `user@host:path` mobile prompt (`MOBILE=1`).
 
 ### Recommended Prompt 3 clips
 
@@ -236,7 +233,6 @@ ssh -t host 'NO_TMUX=1 zsh -l'
 ./groundhog diff            # Diff repo configs against your live home directory
 ./groundhog capture         # Pull app-managed files (copies.conf) back into custom/
 ./groundhog tmux-copy-last  # Capture the active tmux pane's last command output to pbcopy
-./groundhog merge-claude-settings  # Merge hardened baseline JSON into ~/.claude/settings.json
 make doctor                 # Check required verification tools
 make hooks                  # Install pre-commit and pre-push hooks
 make verify                 # Run full verification suite (185+ pytest cases + 246+ shell checks; strict)

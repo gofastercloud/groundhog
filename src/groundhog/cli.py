@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import argparse
 import sys
-from pathlib import Path
 
 from groundhog import __version__
 from groundhog.adopt import cmd_adopt, cmd_clean
 from groundhog.agent_git import cmd_agent_git
 from groundhog.config import GroundhogPaths
-from groundhog.helpers import merge_claude_settings_file, tmux_copy_last
+from groundhog.helpers import tmux_copy_last
 from groundhog.ops import (
     cmd_ansible,
     cmd_apply,
@@ -102,13 +101,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_tmux.add_argument("pane_id", help="tmux pane ID (e.g. %%0)")
 
-    p_claude = sub.add_parser(
-        "merge-claude-settings",
-        help="Merge hardened baseline JSON into ~/.claude/settings.json",
-    )
-    p_claude.add_argument("target", type=Path, help="Target settings.json path")
-    p_claude.add_argument("baseline", type=Path, help="Rendered baseline JSON fragment path")
-
     p_agent_git = sub.add_parser(
         "agent-git",
         help="Repo-scoped GitHub App broker and signing wrappers for autonomous agents",
@@ -180,11 +172,6 @@ def main(argv: list[str] | None = None, *, paths: GroundhogPaths | None = None) 
         )
     if args.command == "tmux-copy-last":
         return tmux_copy_last(args.pane_id)
-    if args.command == "merge-claude-settings":
-        changed = merge_claude_settings_file(args.target, args.baseline)
-        if changed:
-            print("CHANGED")
-        return 0
 
     parser.print_help()
     return 1

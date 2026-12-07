@@ -109,14 +109,14 @@ else
 fi
 
 # YubiKey smart card (PIV) and pam_u2f both break Ansible's non-interactive sudo.
-if ioreg -p IOUSB -l 2>/dev/null | grep -qi "YubiKey"; then
+if grep -qi "YubiKey" < <(ioreg -p IOUSB -l 2>/dev/null); then
   echo
   echo "    ⚠  YubiKey detected. Please UNPLUG it before running the playbook."
   echo "       The smart card PAM module blocks non-interactive sudo."
   echo "       Plug it back in after the playbook finishes."
   echo
   read -rp "    Press Enter after removing the YubiKey (or Ctrl-C to cancel)..."
-  if ioreg -p IOUSB -l 2>/dev/null | grep -qi "YubiKey"; then
+  if grep -qi "YubiKey" < <(ioreg -p IOUSB -l 2>/dev/null); then
     echo "    ⚠  YubiKey still detected. Continuing anyway..."
   fi
 fi

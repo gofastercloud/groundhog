@@ -6,9 +6,6 @@ homebrew/.Brewfile.local
 ansible/vars/config.yml
 gh/.config/gh/hosts.yml
 
-# Claude Code per-machine settings
-.claude/
-
 # macOS & Python tooling
 .DS_Store
 .venv/
@@ -47,6 +44,4 @@ nushell/**/history.sqlite3*
 nushell/**/vendor/
 nushell/**/local.nu
 nushell/**/plugin.msgpackz
-.agency/
 .worktrees/
-.ws/

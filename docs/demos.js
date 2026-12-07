@@ -90,7 +90,7 @@ const SCENES = {
       {
         type: 'out',
         cls: 't-ok',
-        text: 'TASK [agents : Sync 3 canonical skill paths (~/.claude, ~/.gemini, ~/.agents)] changed',
+        text: 'TASK [agents : Link skills into Antigravity (~/.gemini/config/skills)]         changed',
       },
       {
         type: 'out',
@@ -100,105 +100,8 @@ const SCENES = {
     ],
   },
 
-  agency: {
-    label: '2. Agency Factory',
-    title: 'nu · ~/Code/app (agency)',
-    idlePrompt: '~/Code/app main > ',
-    caption: 'Gated autonomous delivery: pick, pack, offline TDD, precheck, review, ship & retro',
-    copy: [
-      '/full-auto "Add OAuth token refresh with rotation"',
-      'agency-ops pick --limit 3',
-      'agency-ops ship 56',
-      'agency-ops handoff',
-    ].join('\n'),
-    steps: [
-      {
-        type: 'cmd',
-        prompt: 'claude > ',
-        text: '/full-auto "Add OAuth token refresh with rotation"',
-      },
-      {
-        type: 'out',
-        cls: 't-teal',
-        text: 'Spec #53 approved -> created 3 ready-for-agent tickets (#54, #55, #56)',
-      },
-      {
-        type: 'cmd',
-        prompt: '~/Code/app main > ',
-        text: 'agency-ops pick --limit 3',
-      },
-      {
-        type: 'out',
-        cls: 't-info',
-        text: 'Dispatched parallel worktrees: .worktrees/t-54, .worktrees/t-55, .worktrees/t-56',
-      },
-      {
-        type: 'cmd',
-        prompt: '.worktrees/t-56 > ',
-        text: 'python3 .agents/repomap.py pack --budget 6000',
-      },
-      {
-        type: 'spinner',
-        pending: 'Packing ranked symbol graph & dependency context...',
-        duration: 680,
-        doneBadge: '✓',
-        doneBadgeCls: 't-badge-teal',
-        doneText: 'repomap packed 14 modules (4,820 tokens) -> implementer running offline agent-box TDD',
-        doneCls: 't-teal',
-      },
-      {
-        type: 'cmd',
-        prompt: '.worktrees/t-56 > ',
-        text: 'python3 .agents/precheck.py --base main',
-      },
-      {
-        type: 'spinner',
-        pending: 'Running zero-token precheck (diff scope, secrets, lint, tests)...',
-        duration: 820,
-        progress: true,
-        doneBadge: '✓',
-        doneBadgeCls: 't-badge-ok',
-        doneText: 'precheck.py: PASS (0 secrets, 0 forbidden paths, 185 passed in agent-box)',
-        doneCls: 't-ok',
-      },
-      {
-        type: 'spinner',
-        pending: 'Fresh-context reviewer auditing diff in .worktrees/review-t-56...',
-        duration: 900,
-        doneBadge: '✓',
-        doneBadgeCls: 't-badge-ok',
-        doneText: 'reviewer verdict: APPROVE (clean scope, Australian spelling, WCAG AA verified)',
-        doneCls: 't-ok',
-      },
-      {
-        type: 'cmd',
-        prompt: '~/Code/app main > ',
-        text: 'agency-ops ship 56 --squash',
-      },
-      {
-        type: 'spinner',
-        pending: 'Minting 1h single-repo GitHub App token & squash-merging PR #61...',
-        duration: 780,
-        doneBadge: '✓',
-        doneBadgeCls: 't-badge-ok',
-        doneText: 'agent-gh: PR #61 merged (label: agent-authored, policy: autonomous, check: verify)',
-        doneCls: 't-ok',
-      },
-      {
-        type: 'cmd',
-        prompt: '~/Code/app main > ',
-        text: '/retro && agency-ops handoff',
-      },
-      {
-        type: 'out',
-        cls: 't-peach',
-        text: 'Logged 2 patterns to ~/.agency-kb (BM25) · wrote STATUS.md (28 lines) · ready for next session',
-      },
-    ],
-  },
-
   agentic: {
-    label: '3. Parallel & Sandbox',
+    label: '2. Parallel & Sandbox',
     title: 'nu · ~/Code/app (gwt + agent-box)',
     idlePrompt: '~/Code/app-feat-auth-refresh > ',
     caption: 'Parallel agent worktrees (gwt + sesh) & hardened offline agent-box',
@@ -271,7 +174,7 @@ const SCENES = {
   },
 
   pqc: {
-    label: '4. PQC SSH & PAM',
+    label: '3. PQC SSH & PAM',
     title: 'nu · ~/groundhog (pqc + pam)',
     idlePrompt: '~/groundhog main > ',
     caption: 'Secretive Secure Enclave, ML-KEM-768 PQC SSH, 4-tier PAM & signed Git commits',
@@ -338,7 +241,7 @@ const SCENES = {
   },
 
   'install-app': {
-    label: '5. Agent Skill',
+    label: '4. Agent Skill',
     title: 'nu · ~/groundhog (skill)',
     idlePrompt: '~/groundhog main > ',
     caption: 'Coding agent loads skills/groundhog/SKILL.md and applies changes declaratively',
@@ -356,7 +259,7 @@ const SCENES = {
       {
         type: 'out',
         cls: 't-peach',
-        text: 'Loaded skill: groundhog (synced across ~/.claude, ~/.gemini/config & ~/.agents)',
+        text: 'Loaded skill: groundhog (~/.gemini/config/skills/groundhog)',
       },
       {
         type: 'out',
@@ -412,7 +315,7 @@ const SCENES = {
   },
 
   adopt: {
-    label: '6. Adopt Mac',
+    label: '5. Adopt Mac',
     title: 'nu · ~/groundhog (adopt)',
     idlePrompt: '~/groundhog main > ',
     caption: 'Adopt Groundhog on an existing Mac with secret scanning & reversible snapshots',

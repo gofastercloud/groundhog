@@ -19,7 +19,6 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.ruff]
-extend-exclude = [".agents", ".claude"]
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]

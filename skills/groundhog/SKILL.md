@@ -46,7 +46,7 @@ Groundhog splits state cleanly across three layers:
 ### B. Edit dotfiles or add a new Stow package
 - Edit tracked files inside the repo (`zsh/`, `nushell/`, `ghostty/`, `tmux/`, `nvim/`, `git/`, `vscode/`, etc.), never directly in `$HOME` if unlinked.
 - Stateful directories (`git`, `gh`, `vscode`, `nushell`) **must** stay in `NO_FOLDING_PACKAGES` (`src/groundhog/config.py`) so caches, tokens, and shell history never land in Git.
-- Directories with untracked runtime state (`~/.ssh`, `~/.aws`, `~/.claude`, `~/.gemini`) use file-level symlinks via `manual_links()` or `custom/links.conf`.
+- Directories with untracked runtime state (`~/.ssh`, `~/.aws`, `~/.gemini`) use file-level symlinks via `manual_links()` or `custom/links.conf`.
 - Files rewritten atomically by apps (which break symlinks) belong in `custom/copies.conf`. Pull live app edits back with `./groundhog capture`.
 - Reconcile symlinks and hooks with `./groundhog link` and inspect with `./groundhog status` or `./groundhog diff`.
 
@@ -57,11 +57,8 @@ Groundhog splits state cleanly across three layers:
 
 ### D. Enable an optional Groundhog feature flag
 Set the flag in `custom/config.yml` (or `ansible/vars/config.yml`):
-- `claude_code_enabled: true` — Seatbelt sandbox (`sandbox.filesystem.denyRead`) + widened deny rules (including `~/.config/groundhog/**`) + `ruff` hook + `skills/groundhog` link into `~/.claude/skills`
 - `antigravity_enabled: true` — templated `trustedWorkspaces` + `skills/groundhog` link into `~/.gemini/config/skills` (cleaning legacy `~/.gemini/antigravity/skills/groundhog` links)
-- `codex_enabled: true` — hardened `~/.codex/config.toml` scaffold (`workspace-write`, no network, `core` env policy) + `skills/groundhog` link into `~/.agents/skills` (cleaning legacy `~/.codex/skills/groundhog` links)
-- `agent_git_enabled: true` — 1-hour single-repo `agent-git`/`agent-gh` GitHub App broker, dedicated signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`), `skills/agent-git` links into `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills` (plus legacy cleanup)
-- `agency_enabled: true` — delegates to `groundhog-agency/install.py --link-skills` (`agency-*` copies across `~/.claude/skills`, `~/.gemini/config/skills`, and `~/.agents/skills`, including `researcher` support and `--required-check` auto-merge readiness), installs `agency-{install,dash,ops,board,gtq,report,kb}` wrappers, and symlinks `~/.agency-kb` into `custom/agency-kb/`
+- `agent_git_enabled: true` — 1-hour single-repo `agent-git`/`agent-gh` GitHub App broker, dedicated signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`), and `skills/agent-git` link into `~/.gemini/config/skills` (plus legacy cleanup)
 - `remote_login_enabled: true` — hardened `sshd` (`050-hardening.conf`, ML-KEM-768 PQC) + Mosh
 - `yubikey_enabled: true` — FIDO2 `pam_u2f` sudo auth (stages root-owned `/usr/local/lib/pam/pam_u2f.so` + relocated Homebrew dylibs and `/etc/Yubico/u2f_keys` `0400`)
 - `immurok_enabled: true` — pins `immurok` defaults (SSH agent/Quick Fill off, password fill/authorization on) and gates `pam_immurok` in `sudo_local` and `/etc/pam.d/authorization` on strong-key auth

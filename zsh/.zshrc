@@ -87,8 +87,6 @@ fi
 
 if (( _groundhog_is_mosh )) || [[ -n "${MOBILE:-}" ]]; then
   export MOBILE=1
-  export CLAUDE_CODE_NO_FLICKER=1
-  export CLAUDE_CODE_TMUX_TRUECOLOR=1
 fi
 
 # Prompt (oh-my-posh, with plain fallback for mobile / Apple Terminal)
