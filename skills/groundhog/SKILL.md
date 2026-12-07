@@ -58,7 +58,6 @@ Groundhog splits state cleanly across three layers:
 ### D. Enable an optional Groundhog feature flag
 Set the flag in `custom/config.yml` (or `ansible/vars/config.yml`):
 - `antigravity_enabled: true` — templated `trustedWorkspaces` + `skills/groundhog` link into `~/.gemini/config/skills` (cleaning legacy `~/.gemini/antigravity/skills/groundhog` links)
-- `agent_git_enabled: true` — 1-hour single-repo `agent-git`/`agent-gh` GitHub App broker, dedicated signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`), and `skills/agent-git` link into `~/.gemini/config/skills` (plus legacy cleanup)
 - `remote_login_enabled: true` — hardened `sshd` (`050-hardening.conf`, ML-KEM-768 PQC) + Mosh
 - `yubikey_enabled: true` — FIDO2 `pam_u2f` sudo auth (stages root-owned `/usr/local/lib/pam/pam_u2f.so` + relocated Homebrew dylibs and `/etc/Yubico/u2f_keys` `0400`)
 - `immurok_enabled: true` — pins `immurok` defaults (SSH agent/Quick Fill off, password fill/authorization on) and gates `pam_immurok` in `sudo_local` and `/etc/pam.d/authorization` on strong-key auth

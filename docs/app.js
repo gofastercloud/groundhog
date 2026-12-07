@@ -158,7 +158,7 @@ const LAYERS = {
     title: '02 · Private overlay (groundhog/custom/)',
     desc: 'Your own private Git repo (e.g. groundhog-private), git-ignored by Groundhog and wired automatically.',
     tree: `custom/                 # Separate private git repo
-├── config.yml          # Feature flags, broker IDs & dock_apps
+├── config.yml          # Feature flags & dock_apps
 ├── Brewfile            # Personal apps, cloud CLIs & MAS
 ├── gitconfig           # Personal user.name & user.email
 ├── links.conf          # SSH hosts, keys, AWS & agent files
@@ -221,7 +221,6 @@ function updateYamlPreview() {
     '# custom/config.yml: private Groundhog overlay',
     '',
     `antigravity_enabled: ${flags.antigravity_enabled}`,
-    `agent_git_enabled: ${flags.agent_git_enabled}`,
     `remote_login_enabled: ${flags.remote_login_enabled}`,
   ];
   if (flags.remote_login_enabled) {
@@ -231,21 +230,6 @@ function updateYamlPreview() {
     `yubikey_enabled: ${flags.yubikey_enabled}`,
     `immurok_enabled: ${flags.immurok_enabled}`,
   );
-
-  if (flags.agent_git_enabled) {
-    lines.push(
-      '',
-      '# Scoped GitHub App broker identity (replace with your App details):',
-      'agent_git_app_id: "123456"',
-      'agent_git_installation_id: "98765432"',
-      'agent_git_bot_name: "your-org-agent[bot]"',
-      'agent_git_bot_email: "123456+your-org-agent[bot]@users.noreply.github.com"',
-      '',
-      '# Per-repo merge policies (default: autonomous):',
-      'agent_git_repo_policies:',
-      '  your-org/sensitive-repo: human-review',
-    );
-  }
 
   lines.push(
     '',

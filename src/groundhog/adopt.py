@@ -35,8 +35,6 @@ BREW_ENTRY_RE = re.compile(r'^(tap|brew|cask|mas|vscode)\s+"([^"]+)"')
 
 MANAGED_BIN_NAMES: tuple[str, ...] = (
     "groundhog",
-    "agent-git",
-    "agent-gh",
     "agent-box",
     "interactive-shell",
     "ghostty-tmux",

@@ -5,7 +5,6 @@
 # remote_login_enabled: true
 # mosh_enabled: true
 # antigravity_enabled: true
-# agent_git_enabled: true
 # yubikey_enabled: true
 # immurok_enabled: true
 

@@ -29,7 +29,6 @@ __pycache__/
 id_rsa*
 id_ed25519*
 id_ecdsa*
-agent_sign_ed25519
 credentials.json
 service-account*.json
 

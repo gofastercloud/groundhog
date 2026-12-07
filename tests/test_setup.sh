@@ -224,11 +224,8 @@ assert_contains "$DEFAULT_VARS" 'remote_login_enabled: false'
 assert_contains "$DEFAULT_VARS" 'yubikey_enabled: false'
 assert_contains "$DEFAULT_VARS" 'immurok_enabled: false'
 assert_contains "$DEFAULT_VARS" 'antigravity_enabled: false'
-assert_contains "$DEFAULT_VARS" 'agent_git_enabled: false'
 assert_contains "$ROOT/ansible/roles/antigravity/tasks/main.yml" 'dest: "{{ home_dir }}/.gemini/config/skills/groundhog"'
 assert_contains "$ROOT/ansible/roles/antigravity/tasks/main.yml" 'Remove legacy Groundhog symlink from ~/.gemini/antigravity/skills'
-assert_contains "$ROOT/ansible/roles/agent_git/tasks/main.yml" 'dest: "{{ home_dir }}/.gemini/config/skills/agent-git"'
-assert_contains "$ROOT/ansible/roles/agent_git/tasks/main.yml" 'Remove legacy agent-git symlinks from retired skill directories'
 assert_contains "$ROOT/ansible/roles/antigravity/templates/agy-settings.json.j2" 'antigravity_trusted_workspaces'
 assert_contains "$ROOT/nushell/Library/Application Support/nushell/autoload/git.nu" '.worktreeinclude'
 assert_contains "$ROOT/nushell/Library/Application Support/nushell/autoload/orb.nu" 'def --wrapped agent-box'
@@ -237,8 +234,6 @@ assert_contains "$AGENTIC" 'antigravity_enabled'
 [[ -f "$ROOT/CHANGELOG.md" ]] || fail "missing CHANGELOG.md"
 [[ -f "$ROOT/skills/groundhog/SKILL.md" ]] || fail "missing skills/groundhog/SKILL.md"
 assert_contains "$ROOT/skills/groundhog/SKILL.md" 'name: groundhog'
-[[ -f "$ROOT/skills/agent-git/SKILL.md" ]] || fail "missing skills/agent-git/SKILL.md"
-assert_contains "$ROOT/skills/agent-git/SKILL.md" 'name: agent-git'
 # GitHub Pages site, modular assets, Three.js SRI pin & logo
 [[ -f "$ROOT/docs/index.html" ]] || fail "missing docs/index.html"
 [[ -f "$ROOT/docs/app.js" ]] || fail "missing docs/app.js"
