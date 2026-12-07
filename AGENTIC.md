@@ -8,7 +8,6 @@ In your `custom/config.yml` (or per-machine `ansible/vars/config.yml`), turn on 
 
 ```yaml
 antigravity_enabled: true
-agent_git_enabled: true
 
 # Optional: customise Antigravity CLI trusted workspaces
 antigravity_trusted_workspaces:
@@ -22,9 +21,8 @@ cd ~/groundhog
 ./groundhog ansible --tags "homebrew,agents,dev-tools"
 ```
 
-What those roles configure:
+What that role configures:
 - Antigravity CLI (`roles/antigravity`): writes `~/.gemini/antigravity-cli/settings.json` with templated `trustedWorkspaces` (no hardcoded home-directory paths), links `skills/groundhog` into `~/.gemini/config/skills`, and removes any legacy Groundhog symlink in `~/.gemini/antigravity/skills` so Antigravity does not load skills twice.
-- Agent GitHub broker (`roles/agent_git`): templates `~/.config/groundhog/agent-git.json`, installs `~/.local/bin/agent-git` and `~/.local/bin/agent-gh` (1-hour single-repo GitHub App tokens plus a dedicated signing-only SSH key at `~/.config/groundhog/agent_sign_ed25519.pub`, leaving your Secretive master keys untouched), links `skills/agent-git` into `~/.gemini/config/skills`, and removes legacy symlinks from retired skill directories.
 
 ## 2. Defence in depth (why host-level rules alone are not enough)
 
@@ -81,23 +79,7 @@ agent-box --build
 agent-box --net --memory 8g --image python:3.13-slim
 ```
 
-## 5. Autonomous GitHub workflow (`agent-git` and `agent-gh`)
-
-When `agent_git_enabled` is on, agents sign commits with a dedicated, revocable signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`) and push or open PRs via 1-hour, single-repository GitHub App tokens, leaving your Secretive master keys untouched:
-
-```nu
-agent-git switch -c agent/antigravity/fix-parser
-agent-git add src/parser.py
-with-env { AGENT_NAME: "Antigravity Agent" } { agent-git commit -m "Fix edge case in parser" }
-agent-git push -u origin agent/antigravity/fix-parser
-agent-gh pr create --fill --label agent-authored
-```
-
-- `agent-git` blocks global `-c`, `--config-env`, `--exec-path`, `--git-dir`, and `--work-tree` overrides, restricts `git push` to an explicit allowlist of safe flags, and rejects direct pushes to `main`/`master` or non-`agent/*` branches.
-- Unlisted repos default to `autonomous`. Repos listed as `human-review` in `agent_git_repo_policies` block `agent-gh pr merge` as well as `agent-gh api` merge mutations (HTTP `PUT`, REST merge endpoints, GraphQL merge mutations, and unverified `--input`/`@file` GraphQL payloads) locally. Server-side GitHub Branch Rulesets remain the authoritative security boundary (see [SECURITY.md](SECURITY.md)).
-- Run `./groundhog agent-git status` to inspect App ID, signing key, Keychain status, and repo policies.
-
-## 6. Secrets and MCP hygiene
+## 5. Secrets and MCP hygiene
 
 - Organise secrets outside Groundhog. Groundhog does not keep a plaintext secrets file on disk. Use your preferred secrets manager (such as 1Password CLI `op run`, macOS Keychain, or `sops`/`age`) to inject credentials per command instead of exporting them globally or dropping live `.env` files inside agent workspaces.
 - Prefer local CLIs over stacking MCP servers. Tools like `gh`, `uv`, `ruff`, `ast-grep`, `jq`, `yq`, and `difftastic` burn far fewer context tokens than large MCP schemas and avoid running unpinned `npx -y` servers.

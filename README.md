@@ -151,7 +151,7 @@ macOS stops scripts from granting privacy permissions, creating Secure Enclave k
 - Editors and runtimes: Neovim (`lazy.nvim`), VS Code (`settings.json`, `keybindings.json`, 24 extensions, and `duti` code/text file associations), `uv` for Python (7-day `exclude-newer` cooldown, `pip` blocked outside virtualenvs), `mise` for Node (7-day `minimum_release_age` cooldown), `npm` (`ignore-scripts=true` + 7-day `min-release-age`), `bun` (`~/.bunfig.toml`: 7-day `minimumReleaseAge = 604800`), `ruff`, `ty`, `pyright`, and `go`.
 - Desktop app defaults: OrbStack (`docker.expose_ports_to_lan=false`, `machines.expose_ports_to_lan=false`, `ssh.expose_port=false`), Shottr (`Cmd+Shift+3/4/5` + OCR, telemetry off), and BetterDisplay (portable DDC shortcut, Sparkle profile info off).
 - Security: PQC-first SSH (`mlkem768x25519-sha256`), AEAD-only ciphers, ETM-only MACs, Secretive agent integration, root-owned PAM staging under `/usr/local/lib/pam/` (with UID 0 and non-writable checks in `check_pam_modules.yml`), macOS Application Firewall with Stealth Mode, AirPlay Receiver and AirDrop discoverability off, 60-second `sudo` cache, private `~/.cache/groundhog/finalise.sh` (`0700`), global Git `init.templateDir` Gitleaks hook, and local pre-commit/pre-push secret scanning.
-- Autonomous agent stack: hardened baseline for Antigravity (`~/.gemini/config/skills` and templated `trustedWorkspaces`); repo-scoped 1-hour GitHub App broker (`agent-git` / `agent-gh`) with dedicated signing-only SSH key (`~/.config/groundhog/agent_sign_ed25519.pub`); and pre-baked offline `groundhog-agent-box` containers (`agent-box -- make verify`, `--user 1000:1000`, `.git:ro`, sensitive-dir mount guards, auto-starting OrbStack). See [AGENTIC.md](AGENTIC.md).
+- Autonomous agent stack: hardened baseline for Antigravity (`~/.gemini/config/skills` and templated `trustedWorkspaces`), and pre-baked offline `groundhog-agent-box` containers (`agent-box -- make verify`, `--user 1000:1000`, `.git:ro`, sensitive-dir mount guards, auto-starting OrbStack). See [AGENTIC.md](AGENTIC.md).
 
 ### Optional feature flags
 
@@ -162,7 +162,6 @@ Off by default in `ansible/vars/default.config.yml`; turn on what you use in `cu
 | `remote_login_enabled` | `false` | Enables macOS Remote Login with `/etc/ssh/sshd_config.d/050-hardening.conf` (loads ahead of Apple's `100-macos.conf` so PQC KEX wins) |
 | `mosh_enabled` | `true` | Allows Homebrew `mosh-server` through the firewall when `remote_login_enabled` is on |
 | `antigravity_enabled` | `false` | Templates `~/.gemini/antigravity-cli/settings.json` with `trustedWorkspaces`, links `skills/groundhog` into `~/.gemini/config/skills`, and cleans legacy `~/.gemini/antigravity/skills/groundhog` links |
-| `agent_git_enabled` | `false` | Configures `~/.config/groundhog/agent-git.json`, installs `agent-git`/`agent-gh` 1-hour single-repo GitHub App wrappers, links `skills/agent-git` into `~/.gemini/config/skills`, and cleans legacy skill links |
 | `yubikey_enabled` | `false` | Enables the `yubikey` role and stages root-owned `/usr/local/lib/pam/pam_u2f.so` (+ relocated dylibs) and `/etc/Yubico/u2f_keys` (`0400`) once `~/.config/Yubico/u2f_keys` exists |
 | `immurok_enabled` | `false` | Pins `immurok` defaults (SSH agent/Quick Fill off, password fill/authorisation on) and gates `pam_immurok` in `sudo_local` and `/etc/pam.d/authorization` on strong-key auth |
 
@@ -222,7 +221,6 @@ ssh -t host 'NO_TMUX=1 zsh -l'
 ./groundhog check           # Dry-run Ansible (--check --diff) without modifying the system
 ./groundhog apply           # Install Brewfiles, stow configs, link custom overlay, and hooks
 ./groundhog brew            # Install Homebrew packages from core, custom, and local Brewfiles
-./groundhog agent-git       # Inspect or invoke the repo-scoped GitHub App broker (`status`, `git`, `gh`)
 ./groundhog init-custom     # Scaffold a private overlay repo in custom/
 ./groundhog verify-custom   # Validate custom/ YAML, manifests, SSH keys, and hooks
 ./groundhog adopt           # Dry-run audit of an existing Mac (--apply to snapshot + adopt, --json for agents)

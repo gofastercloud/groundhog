@@ -87,7 +87,7 @@
           </div>
           <div class="ledger-item">
             <dt>Opt-in roles</dt>
-            <dd><strong>6</strong> feature flags · off by default</dd>
+            <dd><strong>5</strong> feature flags · off by default</dd>
           </div>
           <div class="ledger-item">
             <dt>Supply chain</dt>
@@ -95,7 +95,7 @@
           </div>
           <div class="ledger-item">
             <dt>Private keys on disk</dt>
-            <dd><strong>0</strong> · Secure Enclave + 1h broker</dd>
+            <dd><strong>0</strong> · Secure Enclave + FIDO2</dd>
           </div>
         </dl>
       </div>
@@ -143,7 +143,7 @@
             <span class="mono-index">02</span>
             <span>
               <strong>Private overlay (<code>custom/</code>)</strong>
-              <span class="layer-sub">Separate private Git repo: 6 opt-in flags, personal Brewfile, SSH hosts, Dock, and private tasks.</span>
+              <span class="layer-sub">Separate private Git repo: 5 opt-in flags, personal Brewfile, SSH hosts, Dock, and private tasks.</span>
             </span>
           </button>
           <button class="layer-tab" type="button" role="tab" aria-selected="false" data-layer="local">
@@ -163,7 +163,7 @@
     <section id="builder" class="section container reveal">
       <div class="section-head">
         <h2>Build your <code>custom/config.yml</code></h2>
-        <p>All 6 optional agent, hardware-auth, and remote-access flags stay opt-in so public defaults remain minimal. Toggle only what this Mac needs.</p>
+        <p>All 5 optional agent, hardware-auth, and remote-access flags stay opt-in so public defaults remain minimal. Toggle only what this Mac needs.</p>
       </div>
 
       <div class="builder-grid">
@@ -174,15 +174,6 @@
               <span class="toggle-desc"><code>antigravity_enabled</code>: templated <code>trustedWorkspaces</code> and <code>~/.gemini/config/skills/groundhog</code></span>
             </span>
             <input type="checkbox" class="flag-toggle" data-flag="antigravity_enabled" checked>
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-
-          <label class="toggle-row">
-            <span>
-              <strong>Scoped GitHub App broker</strong>
-              <span class="toggle-desc"><code>agent_git_enabled</code>: 1-hour single-repo <code>agent-git</code>/<code>agent-gh</code> tokens, signing-only key, and repo policies</span>
-            </span>
-            <input type="checkbox" class="flag-toggle" data-flag="agent_git_enabled" checked>
             <span class="switch" aria-hidden="true"></span>
           </label>
 
@@ -270,9 +261,9 @@
         </article>
 
         <article class="matrix-cell">
-          <span class="mono-index">05 · GITHUB BROKER</span>
-          <h3><code>agent-git</code> and <code>agent-gh</code></h3>
-          <p>Dedicated signing-only key plus 1-hour single-repo GitHub App tokens with blocked Git global overrides, push flag allowlists, and local and server-side <code>human-review</code> merge guards.</p>
+          <span class="mono-index">05 · SECRET HYGIENE</span>
+          <h3>Gitleaks &amp; <code>init.templateDir</code></h3>
+          <p>Every new <code>git init</code> repo gets automatic staged-secret scanning, backed by local <code>pre-commit</code> and <code>pre-push</code> range checks with zero plaintext secrets stored in Groundhog.</p>
         </article>
 
         <article class="matrix-cell">

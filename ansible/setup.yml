@@ -6,7 +6,7 @@
 #   ansible-playbook ansible/setup.yml --ask-become-pass --tags "homebrew,defaults,dotfiles"
 #
 # Available tags: sudo, homebrew, defaults, dock, dev-tools, agents,
-#                 antigravity, agent-git, yubikey, immurok, dotfiles, custom
+#                 antigravity, yubikey, immurok, dotfiles, custom
 #
 # Variable precedence (lowest -> highest):
 #   1. ansible/vars/default.config.yml  (public defaults)
@@ -98,7 +98,6 @@
     - {role: dock, tags: ['dock']}
     - {role: dev_tools, tags: ['dev-tools']}
     - {role: antigravity, tags: ['antigravity', 'agents'], when: antigravity_enabled | bool}
-    - {role: agent_git, tags: ['agent-git', 'agents'], when: agent_git_enabled | bool}
     - {role: yubikey, tags: ['yubikey'], when: yubikey_enabled | bool}
     - {role: immurok, tags: ['immurok'], when: immurok_enabled | bool}
 

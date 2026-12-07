@@ -141,7 +141,7 @@ def test_clean_removes_managed_links_and_restores_backup(
     (paths.home_dir / ".ssh" / "config").unlink()
     (paths.home_dir / ".ssh" / "config").symlink_to(paths.repo_dir / "ssh" / ".ssh" / "config")
     paths.local_bin_dir.mkdir(parents=True, exist_ok=True)
-    wrapper = paths.local_bin_dir / "agent-git"
+    wrapper = paths.local_bin_dir / "agent-box"
     wrapper.write_text("#!/usr/bin/env bash\n# Managed by Groundhog\n", encoding="utf-8")
 
     # Stub cmd_unlink so stow isn't required in unit tests.
