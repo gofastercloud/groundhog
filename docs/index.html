@@ -1,18 +1,74 @@
 <!DOCTYPE html>
-<html lang="en-AU">
+<html lang="en-AU" data-brand="groundhog" data-theme="burrow">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>groundhog: wake up on a brand-new Mac with the exact same desk</title>
-  <meta name="description" content="Security-first macOS workstation automation built on Ansible, Homebrew, GNU Stow, Nushell, PQC SSH, and a separate private overlay for agentic developers.">
-  <meta property="og:title" content="groundhog: macOS workstation automation">
-  <meta property="og:description" content="Ansible, Homebrew, GNU Stow, PQC SSH, Secretive, 4-tier root-owned PAM, and a separate private custom/ overlay for security-conscious developers.">
-  <meta property="og:image" content="images/groundhog-logo.jpg">
-  <meta name="theme-color" content="#11111b">
+  <title>groundhog · 06:00 reset for hardened macOS workstations</title>
+  <meta name="description" content="Wake up on a fresh Mac at 06:00 and get your exact hardened desk back by 06:15. Ansible, Homebrew, GNU Stow, Nushell, PQC SSH, Secure Enclave keys, and a private custom/ overlay.">
+  <meta property="og:title" content="groundhog · 06:00 reset for hardened macOS workstations">
+  <meta property="og:description" content="Rebuild an identical, security-hardened macOS workstation in 15 minutes with zero private keys on disk and personal config isolated in custom/.">
+  <meta property="og:image" content="images/hero-chronometer-0600.jpg">
+  <meta name="theme-color" content="#090b0e">
   <link rel="icon" type="image/jpeg" href="images/groundhog-logo.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style id="design-tokens">
+    :root,
+    [data-brand="groundhog"][data-theme="burrow"] {
+      --surface-canvas: #090b0e;
+      --surface-panel: #10141a;
+      --surface-raised: #161c24;
+      --surface-well: #0c0f14;
+      --ink-primary: #e8f0ec;
+      --ink-secondary: #b8c7c1;
+      --ink-muted: #7e8f89;
+      --line-subtle: rgba(184, 199, 193, 0.16);
+      --line-strong: rgba(93, 242, 214, 0.48);
+      --accent-primary: #5df2d6;
+      --accent-signal: #ff7847;
+      --accent-ok: #8ce99a;
+      --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+
+      /* Shared public token aliases consumed by demos.css */
+      --bg: var(--surface-canvas);
+      --surface: var(--surface-panel);
+      --surface-2: var(--surface-raised);
+      --surface0: #222b36;
+      --surface1: #344150;
+      --text: var(--ink-primary);
+      --subtext1: var(--ink-secondary);
+      --muted: var(--ink-muted);
+      --accent: var(--accent-primary);
+      --peach: var(--accent-signal);
+      --green: var(--accent-ok);
+      --border: var(--line-subtle);
+      --hairline-strong: var(--line-strong);
+      --font-sans: var(--font-body);
+    }
+
+    [data-brand="groundhog"][data-theme="daylight"] {
+      --surface-canvas: #ecefea;
+      --surface-panel: #f6f8f4;
+      --surface-raised: #e1e6df;
+      --surface-well: #d7ddd5;
+      --ink-primary: #0e1318;
+      --ink-secondary: #2d3835;
+      --ink-muted: #556460;
+      --line-subtle: rgba(14, 19, 24, 0.15);
+      --line-strong: rgba(8, 127, 107, 0.46);
+      --accent-primary: #087f6b;
+      --accent-signal: #c84718;
+      --accent-ok: #1b7f3b;
+      --surface0: #cfd6cd;
+      --surface1: #aeb8ac;
+    }
+  </style>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="demos.css">
   <script type="importmap">
@@ -29,268 +85,509 @@
 <body>
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
 
-  <header class="site-header" id="site-header">
+  <!-- Sticky Precision Chronometer Header -->
+  <header class="site-header" id="site-header" data-component="ChronoHeader">
     <nav class="nav container" aria-label="Primary">
-      <a href="#top" class="brand">
-        <img src="images/groundhog-logo.jpg" alt="Groundhog logo" class="brand-icon">
-        <span class="brand-name">groundhog</span>
+      <a href="#top" class="brand" data-slot="brand">
+        <img src="images/groundhog-logo.jpg" alt="Groundhog mascot inside mint time-loop ring" class="brand-icon">
+        <span class="brand-wordmark">
+          <span class="brand-name">groundhog</span>
+          <span class="brand-tag">MAC CHRONO-FOUNDRY</span>
+        </span>
       </a>
-      <div class="nav-links">
-        <a href="#demo">Demos</a>
-        <a href="#layers">Overlay</a>
-        <a href="#builder">Builder</a>
-        <a href="#security">Security</a>
+
+      <div class="header-telemetry" aria-hidden="true">
+        <span class="telemetry-dot"></span>
+        <span class="telemetry-clock" id="header-loop-clock">LOOP 06:00 → 06:15</span>
+      </div>
+
+      <div class="nav-links" data-slot="navigation">
+        <a href="#demo">Tour &amp; CLI</a>
+        <a href="#layers">3D Strata</a>
+        <a href="#builder">Patchbay</a>
+        <a href="#security">Bunker</a>
+        <button type="button" class="theme-shutter" id="theme-toggle" aria-label="Switch between Night Burrow and 06:00 Daylight theme" data-state="burrow">
+          <span class="shutter-indicator" aria-hidden="true"></span>
+          <span class="shutter-label" id="theme-label">NIGHT BURROW</span>
+        </button>
         <a href="https://github.com/gofastercloud/groundhog" class="btn btn-ghost nav-cta" target="_blank" rel="noopener">GitHub ↗</a>
       </div>
     </nav>
   </header>
 
   <main id="top">
-    <!-- Full-bleed edge-to-edge Hero -->
-    <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <h1 class="hero-title">
-            Wake up on a new Mac.<br>
-            <span class="accent-text">Get the exact same desk back.</span>
-          </h1>
-          <p class="hero-sub">
-            A security-first macOS setup built on Ansible, Homebrew, GNU Stow, Nushell,
-            ML-KEM-768 PQC SSH, roaming Mosh + <code>tmux</code>, Secretive, and 4-tier root-owned PAM.
-            Shared defaults live in <code>groundhog</code>; personal config stays in your git-ignored
-            <code>custom/</code> overlay.
-          </p>
-          <div class="hero-cta">
-            <a href="#demo" class="btn btn-primary">Watch the tour</a>
-            <a href="#builder" class="btn btn-secondary">Build your overlay</a>
+    <!-- HERO: Kinetic 06:00 Split-Flap Chronometer & Sculptural Hardware Viewfinder -->
+    <section class="hero" data-component="SplitFlapHero">
+      <div class="container hero-stage">
+        <div class="hero-left">
+          <div class="chrono-bezel" aria-label="Groundhog Day 15-minute workstation rebuild clock">
+            <div class="flap-group" aria-hidden="true">
+              <span class="flap-card" id="flap-hh">06</span>
+              <span class="flap-colon">:</span>
+              <span class="flap-card flap-accent" id="flap-mm">00</span>
+            </div>
+            <div class="chrono-meta">
+              <span class="chrono-eyebrow" id="chrono-phase-code">CYCLE 01 / FACTORY SILICON</span>
+              <span class="chrono-status" id="chrono-phase-title">Unboxed Mac. Bare macOS login prompt.</span>
+            </div>
           </div>
-          <div class="install-bar">
-            <span class="prompt-chevron" aria-hidden="true">&gt;</span>
-            <code id="hero-cmd">git clone https://github.com/gofastercloud/groundhog.git ~/groundhog &amp;&amp; cd ~/groundhog &amp;&amp; bash ansible/bootstrap.sh</code>
-            <button class="copy-btn" type="button" data-copy-target="hero-cmd" aria-label="Copy bootstrap command">Copy</button>
+
+          <h1 class="hero-title" data-slot="headline">
+            Every new Mac wakes up at 06:00.<br>
+            <span class="accent-text">By 06:15, your exact desk is back.</span>
+          </h1>
+
+          <p class="hero-sub" data-slot="summary">
+            Wipe the drive, unbox a loaner, or spin up a clean Tart VM. One bootstrap run lays down pinned Homebrew, Ansible, GNU Stow, Nushell, Ghostty, and hardware-backed SSH while keeping every personal secret locked inside your separate private <code>custom/</code> repository.
+          </p>
+
+          <!-- Interactive 06:00 -> 06:15 Time-Loop Scrubber -->
+          <div class="timeloop-console" data-component="TimeLoopScrubber">
+            <div class="timeloop-header">
+              <span class="console-label">SCRUB REBUILD TIMELINE</span>
+              <div class="timeloop-stops" role="tablist" aria-label="15-minute Mac rebuild timeline">
+                <button type="button" class="time-stop active" role="tab" aria-selected="true" data-minute="0">06:00</button>
+                <button type="button" class="time-stop" role="tab" aria-selected="false" data-minute="1">06:03</button>
+                <button type="button" class="time-stop" role="tab" aria-selected="false" data-minute="2">06:07</button>
+                <button type="button" class="time-stop" role="tab" aria-selected="false" data-minute="3">06:11</button>
+                <button type="button" class="time-stop" role="tab" aria-selected="false" data-minute="4">06:15</button>
+              </div>
+            </div>
+
+            <input
+              type="range"
+              id="timeloop-slider"
+              class="timeloop-slider"
+              min="0"
+              max="4"
+              step="1"
+              value="0"
+              aria-label="Scrub workstation rebuild minute from 06:00 to 06:15"
+            >
+
+            <div class="timeloop-readout" id="timeloop-readout" aria-live="polite">
+              <p class="readout-summary" id="readout-summary">
+                Clone Groundhog onto fresh Apple Silicon and trigger the commit-pinned bootstrap script.
+              </p>
+              <div class="install-bar">
+                <span class="prompt-tag" id="readout-shell">bash</span>
+                <code id="hero-cmd">git clone https://github.com/gofastercloud/groundhog.git ~/groundhog &amp;&amp; cd ~/groundhog &amp;&amp; bash ansible/bootstrap.sh</code>
+                <button class="copy-btn" type="button" data-copy-target="hero-cmd" aria-label="Copy active timeline command">Copy</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-cta" data-slot="actions">
+            <a href="#demo" class="btn btn-primary">Watch 20s tour</a>
+            <a href="#layers" class="btn btn-secondary">Peel the 3 strata</a>
+            <a href="#builder" class="btn btn-ghost">Configure custom/</a>
           </div>
         </div>
 
-        <figure class="hero-media">
-          <img src="images/groundhog-logo.jpg" alt="Groundhog mascot emerging from a macOS terminal" class="hero-logo">
-          <figcaption class="hero-caption">
-            <code>./groundhog</code> · Ansible · Stow · Nushell · 4-tier PAM · PQC SSH
-          </figcaption>
-        </figure>
+        <!-- Sculptural Hardware Viewfinder with Perspective Tilt -->
+        <div class="hero-right">
+          <figure class="instrument-viewfinder" id="hero-viewfinder" data-slot="artwork">
+            <div class="viewfinder-reticle reticle-tl" aria-hidden="true"></div>
+            <div class="viewfinder-reticle reticle-tr" aria-hidden="true"></div>
+            <div class="viewfinder-reticle reticle-bl" aria-hidden="true"></div>
+            <div class="viewfinder-reticle reticle-br" aria-hidden="true"></div>
+
+            <div class="viewfinder-frame">
+              <img
+                src="images/hero-chronometer-0600.jpg"
+                alt="Anodized black MacBook encircled by a precision machined orbital chronometer ring beside a mechanical 06:00 split-flap clock and three glowing glass strata cubes"
+                class="viewfinder-photo"
+              >
+              <div class="viewfinder-hud">
+                <span class="hud-chip">CHRONO-RING // 15M RESET</span>
+                <span class="hud-chip hud-chip-signal" id="hud-stratum-chip">3 STRATA ARMED</span>
+              </div>
+            </div>
+
+            <figcaption class="viewfinder-caption">
+              <img src="images/groundhog-logo.jpg" alt="" class="caption-mascot" aria-hidden="true">
+              <div class="caption-text">
+                <strong>Zero drift between Macs</strong>
+                <span><code>./groundhog</code> · Single-ticket sudo · Secure Enclave SSH · 4-tier root PAM</span>
+              </div>
+            </figcaption>
+          </figure>
+        </div>
       </div>
 
+      <!-- Precision Vernier Telemetry Strip -->
       <div class="container">
-        <dl class="hero-ledger" aria-label="Baseline verification metrics">
-          <div class="ledger-item">
-            <dt>Verified locally</dt>
+        <dl class="vernier-ledger" aria-label="Verified repository baseline">
+          <div class="vernier-cell">
+            <dt>01 // LOCAL VERIFICATION</dt>
             <dd><strong>198+</strong> pytest · <strong>246+</strong> shell checks</dd>
           </div>
-          <div class="ledger-item">
-            <dt>Opt-in roles</dt>
-            <dd><strong>5</strong> feature flags · off by default</dd>
+          <div class="vernier-cell">
+            <dt>02 // PRIVATE KEYS ON SSD</dt>
+            <dd><strong>0</strong> · Apple Secure Enclave + FIDO2</dd>
           </div>
-          <div class="ledger-item">
-            <dt>Supply chain</dt>
-            <dd><strong>4×</strong> 7-day cooldowns (<code>uv</code>, <code>mise</code>, <code>npm</code>, <code>bun</code>)</dd>
+          <div class="vernier-cell">
+            <dt>03 // SUPPLY-CHAIN QUARANTINE</dt>
+            <dd><strong>4×</strong> 7-day release cooldowns</dd>
           </div>
-          <div class="ledger-item">
-            <dt>Private keys on disk</dt>
-            <dd><strong>0</strong> · Secure Enclave + FIDO2</dd>
+          <div class="vernier-cell">
+            <dt>04 // OPTIONAL ATTACK SURFACE</dt>
+            <dd><strong>5</strong> opt-in flags · all off by default</dd>
           </div>
         </dl>
       </div>
     </section>
 
-    <!-- Narrated Showcase Video + Modular Animated CLI Demos -->
-    <section id="demo" class="section container reveal">
-      <div class="section-head">
-        <h2>From a fresh Mac to a working desk</h2>
-        <p>Watch the 20-second narrated tour (real terminal, live overlay builder, and PiP checks), or step through the five interactive Ghostty scenes below.</p>
+    <!-- BAND 01: Broadcast Cinema & Live Interactive Ghostty Stage -->
+    <section id="demo" class="section container reveal" data-component="BroadcastStage">
+      <div class="section-split-head">
+        <div>
+          <span class="section-kicker">01 // TELEMETRY REEL &amp; GHOSTTY STAGE</span>
+          <h2 data-slot="title">See the full rebuild before touching your own disk</h2>
+        </div>
+        <p class="section-lead" data-slot="summary">
+          Play the 20-second narrated walkthrough recorded from a real session, then step command-by-command through all five Ghostty scenes below. Arrow keys, spacebar, and instant-copy work straight inside the terminal deck.
+        </p>
       </div>
 
       <figure class="video-showcase">
+        <div class="broadcast-bar">
+          <span class="rec-pill"><span class="rec-dot" aria-hidden="true"></span> REEL 01 · NARRATED TOUR</span>
+          <span class="broadcast-spec">00:20 · CAPTIONS ENABLED · REAL TERMINAL + PIP AUDIT</span>
+        </div>
         <video controls playsinline preload="metadata" poster="assets/demos/groundhog-showcase.png" aria-label="Narrated Groundhog CLI and overlay builder walkthrough">
           <source src="assets/demos/groundhog-showcase.webm" type="video/webm">
           <source src="assets/demos/groundhog-showcase.mp4" type="video/mp4">
           <track kind="captions" src="assets/demos/groundhog-showcase.vtt" srclang="en" label="English" default>
         </video>
         <figcaption class="video-caption">
-          <span><strong>Narrated walkthrough</strong> · <code>./groundhog</code> + offline <code>agent-box</code> + live <code>custom/config.yml</code> builder (with PiP checks)</span>
-          <span>Audio + captions · Recorded with <code>demo-builder</code></span>
+          <span><strong>Live capture</strong> · <code>./groundhog</code> CLI, offline <code>agent-box</code> containment, and private <code>custom/config.yml</code> wiring</span>
+          <span>5 interactive Ghostty scenes mounted below ↓</span>
         </figcaption>
       </figure>
 
-      <div id="demo-root"></div>
+      <div id="demo-root" data-slot="interactive-cli"></div>
     </section>
 
-    <!-- Overlay Architecture Explorer -->
-    <section id="layers" class="section container reveal">
-      <div class="section-head">
-        <h2>Keep secrets private, pull upstream updates cleanly</h2>
-        <p>Select a layer to inspect how Groundhog separates shared macOS defaults from your private <code>custom/</code> repository and untracked single-Mac overrides.</p>
-      </div>
-
-      <div class="layers-grid">
-        <div class="layer-tabs" role="tablist" aria-label="Configuration layers">
-          <button class="layer-tab active" type="button" role="tab" aria-selected="true" data-layer="core">
-            <span class="mono-index">01</span>
-            <span>
-              <strong>Public core (<code>groundhog</code>)</strong>
-              <span class="layer-sub">Hardware-agnostic shell, PQC SSH, macOS defaults, OrbStack hardening, VS Code, and stdlib CLI.</span>
-            </span>
-          </button>
-          <button class="layer-tab" type="button" role="tab" aria-selected="false" data-layer="custom">
-            <span class="mono-index">02</span>
-            <span>
-              <strong>Private overlay (<code>custom/</code>)</strong>
-              <span class="layer-sub">Separate private Git repo: 5 opt-in flags, personal Brewfile, SSH hosts, Dock, and private tasks.</span>
-            </span>
-          </button>
-          <button class="layer-tab" type="button" role="tab" aria-selected="false" data-layer="local">
-            <span class="mono-index">03</span>
-            <span>
-              <strong>Machine local (<code>*.local</code>)</strong>
-              <span class="layer-sub">Untracked single-Mac overrides: extra Brew entries, signing key, or temporary SSH hosts.</span>
-            </span>
-          </button>
-        </div>
-
-        <div class="layer-inspector" id="layer-inspector" aria-live="polite"></div>
-      </div>
-    </section>
-
-    <!-- Interactive custom/config.yml Builder -->
-    <section id="builder" class="section container reveal">
-      <div class="section-head">
-        <h2>Build your <code>custom/config.yml</code></h2>
-        <p>All 5 optional agent, hardware-auth, and remote-access flags stay opt-in so public defaults remain minimal. Toggle only what this Mac needs.</p>
-      </div>
-
-      <div class="builder-grid">
-        <div class="builder-toggles">
-          <label class="toggle-row">
-            <span>
-              <strong>Antigravity CLI baseline</strong>
-              <span class="toggle-desc"><code>antigravity_enabled</code>: templated <code>trustedWorkspaces</code> and <code>~/.gemini/config/skills/groundhog</code></span>
-            </span>
-            <input type="checkbox" class="flag-toggle" data-flag="antigravity_enabled" checked>
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-
-          <label class="toggle-row">
-            <span>
-              <strong>Inbound PQC SSH</strong>
-              <span class="toggle-desc"><code>remote_login_enabled</code>: deploys <code>050-hardening.conf</code> ahead of Apple defaults with ML-KEM-768 KEX</span>
-            </span>
-            <input type="checkbox" class="flag-toggle" data-flag="remote_login_enabled">
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-
-          <label class="toggle-row toggle-subrow" id="mosh-row">
-            <span>
-              <strong>Mosh roaming UDP shell</strong>
-              <span class="toggle-desc"><code>mosh_enabled</code>: pairs with <code>remote_login_enabled</code> for roaming terminal sessions</span>
-            </span>
-            <input type="checkbox" class="flag-toggle" data-flag="mosh_enabled" checked>
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-
-          <label class="toggle-row">
-            <span>
-              <strong>YubiKey FIDO2 sudo and SSH</strong>
-              <span class="toggle-desc"><code>yubikey_enabled</code>: root-owned <code>/usr/local/lib/pam/pam_u2f.so</code>, relocated dylibs, and <code>/etc/Yubico/u2f_keys</code></span>
-            </span>
-            <input type="checkbox" class="flag-toggle" data-flag="yubikey_enabled">
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-
-          <label class="toggle-row">
-            <span>
-              <strong>Immurok fingerprint key</strong>
-              <span class="toggle-desc"><code>immurok_enabled</code>: pins fill/auth defaults and gates <code>sudo_local</code> and <code>/etc/pam.d/authorization</code> on strong-key proof</span>
-            </span>
-            <input type="checkbox" class="flag-toggle" data-flag="immurok_enabled">
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-        </div>
-
-        <div class="builder-preview">
-          <div class="preview-header">
-            <span>custom/config.yml</span>
-            <button class="copy-btn" type="button" id="copy-yaml-btn">Copy YAML</button>
+    <!-- BAND 02: 3D Isometric Exploded Strata Cutaway -->
+    <section id="layers" class="section section-alt reveal" data-component="IsometricStrataExplorer">
+      <div class="container">
+        <div class="section-split-head">
+          <div>
+            <span class="section-kicker">02 // SUBTERRANEAN STRATIGRAPHY</span>
+            <h2 data-slot="title">Three separated strata. Upstream pulls never touch your secrets.</h2>
           </div>
-          <pre><code id="yaml-output"></code></pre>
-          <div class="preview-footer">
-            <code>./groundhog init-custom</code>
-            <span>Scaffolds <code>custom/</code> as a separate private Git repo</span>
+          <p class="section-lead" data-slot="summary">
+            Most dotfile repositories rot the day you commit a work hostname or skip pulling updates to protect local hacks. Click any 3D plate below (or hit keys <kbd>1</kbd>, <kbd>2</kbd>, <kbd>3</kbd>) to peel apart how Groundhog resolves precedence.
+          </p>
+        </div>
+
+        <div class="strata-workbench">
+          <!-- Interactive CSS 3D Isometric Plate Stack -->
+          <div class="strata-stage-panel">
+            <div class="strata-toolbar">
+              <span class="console-label">ISOMETRIC CORE SAMPLE</span>
+              <button type="button" class="explode-btn" id="explode-strata-btn" aria-pressed="true">
+                Exploded view: ON
+              </button>
+            </div>
+
+            <div class="iso-viewport" id="iso-viewport" data-exploded="true" role="tablist" aria-label="Three configuration precedence strata">
+              <!-- Stratum 03 (Top - Machine Local) -->
+              <button
+                type="button"
+                class="iso-plate iso-plate-local"
+                role="tab"
+                aria-selected="false"
+                data-layer="local"
+              >
+                <span class="plate-surface">
+                  <span class="plate-index">STRATUM 03 · HIGHEST PRECEDENCE</span>
+                  <strong class="plate-name">Machine Local (<code>*.local</code>)</strong>
+                  <span class="plate-tag">UNTRACKED · SINGLE MAC ONLY</span>
+                </span>
+                <span class="plate-edge plate-edge-front" aria-hidden="true"></span>
+                <span class="plate-edge plate-edge-side" aria-hidden="true"></span>
+              </button>
+
+              <!-- Stratum 02 (Middle - Private Custom Overlay) -->
+              <button
+                type="button"
+                class="iso-plate iso-plate-custom"
+                role="tab"
+                aria-selected="false"
+                data-layer="custom"
+              >
+                <span class="plate-surface">
+                  <span class="plate-index">STRATUM 02 · SEPARATE PRIVATE REPO</span>
+                  <strong class="plate-name">Private Overlay (<code>custom/</code>)</strong>
+                  <span class="plate-tag">GIT-IGNORED BY PUBLIC CORE</span>
+                </span>
+                <span class="plate-edge plate-edge-front" aria-hidden="true"></span>
+                <span class="plate-edge plate-edge-side" aria-hidden="true"></span>
+              </button>
+
+              <!-- Stratum 01 (Bedrock - Public Core) -->
+              <button
+                type="button"
+                class="iso-plate iso-plate-core active"
+                role="tab"
+                aria-selected="true"
+                data-layer="core"
+              >
+                <span class="plate-surface">
+                  <span class="plate-index">STRATUM 01 · BEDROCK BASELINE</span>
+                  <strong class="plate-name">Public Core (<code>groundhog</code>)</strong>
+                  <span class="plate-tag">SHAREABLE · ZERO PERSONAL PATHS</span>
+                </span>
+                <span class="plate-edge plate-edge-front" aria-hidden="true"></span>
+                <span class="plate-edge plate-edge-side" aria-hidden="true"></span>
+              </button>
+            </div>
+
+            <div class="strata-legend">
+              <span>Precedence flow: <code>01 Public Core</code> &lt; <code>02 custom/</code> &lt; <code>03 *.local</code></span>
+              <span>Keys: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span>
+            </div>
           </div>
+
+          <!-- Live Stratum File-Tree & Precedence Dossier -->
+          <div class="layer-inspector" id="layer-inspector" aria-live="polite" data-slot="inspector"></div>
         </div>
       </div>
     </section>
 
-    <!-- Defence in Depth Matrix -->
-    <section id="security" class="section container reveal">
-      <div class="section-head">
-        <h2>Defence in depth without slowing you down</h2>
-        <p>Software deny lists alone are easy to bypass. Groundhog layers OS, hardware, container, PAM, and supply-chain controls underneath everyday work.</p>
-      </div>
-
-      <div class="matrix-grid">
-        <article class="matrix-cell">
-          <span class="mono-index">01 · HARDWARE SSH</span>
-          <h3>Zero private keys on disk</h3>
-          <p>Secretive keeps SSH authentication and Git signing keys inside Apple's Secure Enclave, paired with <code>mlkem768x25519-sha256</code> PQC KEX, ChaCha20-Poly1305 AEAD, and <code>ForwardAgent no</code>.</p>
-        </article>
-
-        <article class="matrix-cell">
-          <span class="mono-index">02 · ROOT PAM</span>
-          <h3>4-tier PAM and strong-key gating</h3>
-          <p><code>sudo_local</code> runs <code>pam_reattach</code>, <code>pam_immurok</code>, <code>pam_u2f</code>, and <code>pam_tid</code> from root-owned <code>/usr/local/lib/pam/</code>, verified for UID 0 and mode, gating <code>/etc/pam.d/authorization</code> on strong-key proof.</p>
-        </article>
-
-        <article class="matrix-cell">
-          <span class="mono-index">03 · CONTAINER SANDBOX</span>
-          <h3>Hardened offline <code>agent-box</code></h3>
-          <p>Runs non-root <code>--user 1000:1000</code> containers with <code>--network=none</code>, <code>--read-only</code>, <code>--cap-drop=ALL</code>, sensitive-dir mount guards, <code>.git:ro</code> overlay, and <code>--memory 4g --cpus 4</code> caps.</p>
-        </article>
-
-        <article class="matrix-cell">
-          <span class="mono-index">04 · SUPPLY CHAIN</span>
-          <h3>4-way 7-day package cooldowns</h3>
-          <p><code>uv</code> (<code>exclude-newer</code>), <code>mise</code> (<code>minimum_release_age</code>), <code>npm</code> (<code>min-release-age</code> + <code>ignore-scripts</code>), and <code>bun</code> (<code>~/.bunfig.toml</code>) wait 7 days before adopting fresh releases.</p>
-        </article>
-
-        <article class="matrix-cell">
-          <span class="mono-index">05 · SECRET HYGIENE</span>
-          <h3>Gitleaks &amp; <code>init.templateDir</code></h3>
-          <p>Every new <code>git init</code> repo gets automatic staged-secret scanning, backed by local <code>pre-commit</code> and <code>pre-push</code> range checks with zero plaintext secrets stored in Groundhog.</p>
-        </article>
-
-        <article class="matrix-cell">
-          <span class="mono-index">06 · SAFE ADOPTION</span>
-          <h3><code>adopt</code>, <code>clean</code>, and <code>gwt</code></h3>
-          <p>Existing Mac? <code>./groundhog adopt --apply</code> snapshots conflicts with a rollback manifest, skips detected secrets, restores cleanly with <code>clean --restore</code>, and runs parallel agents via <code>gwt add --sesh</code>.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- Bottom CTA -->
-    <section class="cta-band">
-      <div class="container cta-inner">
+    <!-- BAND 03: Physical Hardware Rack Patchbay (custom/config.yml Builder) -->
+    <section id="builder" class="section container reveal" data-component="HardwarePatchbayBuilder">
+      <div class="section-split-head">
         <div>
-          <h2>Set up your Mac with Groundhog</h2>
-          <p>Clone it, run <code>./groundhog init-custom</code>, verify with 185+ pytest and 246+ shell checks, and test repeatability in a headless macOS VM with <code>make vm-test</code>.</p>
+          <span class="section-kicker">03 // HARDWARE RACK PATCHBAY</span>
+          <h2 data-slot="title">Arm only the capabilities this Mac actually needs</h2>
         </div>
-        <div class="hero-cta">
-          <a href="https://github.com/gofastercloud/groundhog" class="btn btn-primary" target="_blank" rel="noopener">Get Groundhog on GitHub</a>
+        <p class="section-lead" data-slot="summary">
+          Every inbound daemon, hardware key module, and AI workspace integration ships turned off in the public baseline. Flip the physical rocker switches or pick a rig preset to generate a verified <code>custom/config.yml</code>.
+        </p>
+      </div>
+
+      <div class="rack-unit">
+        <div class="rack-presets-bar">
+          <span class="console-label">RIG PRESETS</span>
+          <div class="preset-pills" role="group" aria-label="Configuration presets">
+            <button type="button" class="preset-btn" data-preset="minimal">Clean Travelling Laptop</button>
+            <button type="button" class="preset-btn active" data-preset="agentic">Agentic Desk (Default)</button>
+            <button type="button" class="preset-btn" data-preset="roaming">Roaming PQC SSH + Mosh</button>
+            <button type="button" class="preset-btn" data-preset="bunker">Full Hardware Key Lock</button>
+          </div>
+        </div>
+
+        <div class="builder-grid">
+          <div class="builder-toggles" data-slot="switches">
+            <label class="toggle-row">
+              <span class="switch-channel">CH 01</span>
+              <span class="switch-copy">
+                <strong>Antigravity CLI workspace baseline</strong>
+                <span class="toggle-desc"><code>antigravity_enabled</code> · Templates <code>trustedWorkspaces</code> and links the local Groundhog skill into <code>~/.gemini/config/skills/groundhog</code>.</span>
+              </span>
+              <input type="checkbox" class="flag-toggle" data-flag="antigravity_enabled" checked>
+              <span class="rocker-switch" aria-hidden="true"><span class="rocker-led"></span></span>
+            </label>
+
+            <label class="toggle-row">
+              <span class="switch-channel">CH 02</span>
+              <span class="switch-copy">
+                <strong>Inbound Post-Quantum SSH daemon</strong>
+                <span class="toggle-desc"><code>remote_login_enabled</code> · Stages <code>050-hardening.conf</code> ahead of Apple defaults with <code>mlkem768x25519-sha256</code> KEX and key-only login.</span>
+              </span>
+              <input type="checkbox" class="flag-toggle" data-flag="remote_login_enabled">
+              <span class="rocker-switch" aria-hidden="true"><span class="rocker-led"></span></span>
+            </label>
+
+            <label class="toggle-row toggle-subrow" id="mosh-row">
+              <span class="switch-channel">CH 02B</span>
+              <span class="switch-copy">
+                <strong>Roaming Mosh UDP shell</strong>
+                <span class="toggle-desc"><code>mosh_enabled</code> · Requires inbound SSH above; keeps terminal sessions alive across Wi-Fi, train tunnels, and lid sleeps.</span>
+              </span>
+              <input type="checkbox" class="flag-toggle" data-flag="mosh_enabled" checked>
+              <span class="rocker-switch" aria-hidden="true"><span class="rocker-led"></span></span>
+            </label>
+
+            <label class="toggle-row">
+              <span class="switch-channel">CH 03</span>
+              <span class="switch-copy">
+                <strong>YubiKey FIDO2 root PAM &amp; SSH</strong>
+                <span class="toggle-desc"><code>yubikey_enabled</code> · Relocates <code>pam_u2f.so</code> and signed dylibs into UID-0 <code>/usr/local/lib/pam/</code> with <code>0400</code> key mappings.</span>
+              </span>
+              <input type="checkbox" class="flag-toggle" data-flag="yubikey_enabled">
+              <span class="rocker-switch" aria-hidden="true"><span class="rocker-led"></span></span>
+            </label>
+
+            <label class="toggle-row">
+              <span class="switch-channel">CH 04</span>
+              <span class="switch-copy">
+                <strong>Immurok biometric hardware key gating</strong>
+                <span class="toggle-desc"><code>immurok_enabled</code> · Pins strong-key defaults and gates both <code>sudo_local</code> and <code>/etc/pam.d/authorization</code> on hardware proof.</span>
+              </span>
+              <input type="checkbox" class="flag-toggle" data-flag="immurok_enabled">
+              <span class="rocker-switch" aria-hidden="true"><span class="rocker-led"></span></span>
+            </label>
+          </div>
+
+          <div class="builder-preview" data-slot="yaml-output">
+            <div class="preview-header">
+              <div class="preview-file-meta">
+                <span class="file-dot" aria-hidden="true"></span>
+                <span>custom/config.yml</span>
+              </div>
+              <button class="copy-btn" type="button" id="copy-yaml-btn">Copy YAML</button>
+            </div>
+
+            <div class="posture-strip" id="posture-strip" aria-live="polite">
+              <div class="posture-item">
+                <span class="posture-key">INBOUND PORTS</span>
+                <strong class="posture-val" id="posture-ports">0 listening (sealed)</strong>
+              </div>
+              <div class="posture-item">
+                <span class="posture-key">SUDO / PAM CHAIN</span>
+                <strong class="posture-val" id="posture-pam">Touch ID + reattach</strong>
+              </div>
+            </div>
+
+            <pre><code id="yaml-output"></code></pre>
+
+            <div class="preview-footer">
+              <code>./groundhog init-custom &amp;&amp; ./groundhog verify-custom</code>
+              <span>Scaffolds &amp; lint-checks your private repo</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BAND 04: Subterranean Bunker Dossier & Interactive Threat Simulator -->
+    <section id="security" class="section section-alt reveal" data-component="ThreatDossierMatrix">
+      <div class="container">
+        <div class="section-split-head">
+          <div>
+            <span class="section-kicker">04 // SUBTERRANEAN DEFENCE ARCHITECTURE</span>
+            <h2 data-slot="title">Hardware enclaves, root-owned PAM, and air-gapped agent cages</h2>
+          </div>
+          <p class="section-lead" data-slot="summary">
+            Pick a real-world failure mode below to highlight which architectural controls absorb the hit without drowning your workday in modal prompts.
+          </p>
+        </div>
+
+        <!-- Interactive Threat Vector Filter -->
+        <div class="threat-simulator" role="toolbar" aria-label="Simulate workstation threat scenarios">
+          <span class="console-label">SIMULATE THREAT VECTOR</span>
+          <div class="threat-buttons">
+            <button type="button" class="threat-btn active" data-threat="all">All 6 controls</button>
+            <button type="button" class="threat-btn" data-threat="stolen-disk">Stolen SSD / Dotfile Leak</button>
+            <button type="button" class="threat-btn" data-threat="supply-chain">Poisoned Package Release</button>
+            <button type="button" class="threat-btn" data-threat="rogue-agent">Rogue Autonomous Agent</button>
+            <button type="button" class="threat-btn" data-threat="sudo-fatigue">Touch ID / Sudo Spam</button>
+          </div>
+        </div>
+
+        <!-- Asymmetric Visual Hardware Dossiers (Top Row) -->
+        <div class="bunker-hero-row">
+          <article class="bunker-feature-card" data-control="enclave" data-threats="stolen-disk,sudo-fatigue">
+            <div class="bunker-photo-wrap">
+              <img
+                src="images/enclave-hardware-lock.jpg"
+                alt="Macro photograph of a silicon Secure Enclave die beside a matte-black hardware security key docked into an anodized basalt port"
+                class="bunker-photo"
+                loading="lazy"
+              >
+              <span class="bunker-badge">01 · SECURE ENCLAVE &amp; 4-TIER PAM</span>
+            </div>
+            <div class="bunker-card-body">
+              <h3>Non-exportable keys and UID-0 relocated PAM modules</h3>
+              <p>
+                Secretive generates SSH authentication and Git commit-signing keys directly inside Apple's Secure Enclave so no private key file ever exists to copy off disk. Outbound connections negotiate post-quantum <code>mlkem768x25519-sha256</code> key exchange with <code>ForwardAgent no</code>, while <code>/etc/pam.d/sudo_local</code> chains <code>pam_reattach</code>, <code>pam_immurok</code>, <code>pam_u2f</code>, and <code>pam_tid</code> from root-owned <code>/usr/local/lib/pam/</code> (mode <code>0444</code>) rather than user-writable Homebrew paths.
+              </p>
+            </div>
+          </article>
+
+          <article class="bunker-feature-card" data-control="agent-box" data-threats="rogue-agent,supply-chain">
+            <div class="bunker-photo-wrap">
+              <img
+                src="images/agent-box-containment.jpg"
+                alt="Heavy optical-glass air-gapped containment cube clamped in black CNC aluminum brackets with disconnected cables outside the glass wall"
+                class="bunker-photo"
+                loading="lazy"
+              >
+              <span class="bunker-badge">02 · AIR-GAPPED AGENT-BOX &amp; 7-DAY COOLDOWNS</span>
+            </div>
+            <div class="bunker-card-body">
+              <h3>Offline container cages and a seven-day registry buffer</h3>
+              <p>
+                Software deny lists fail the moment an unattended coding loop spawns a subshell. <code>agent-box</code> seals agents inside a non-root <code>1000:1000</code> container with <code>--network=none</code>, a read-only root filesystem, <code>--cap-drop=ALL</code>, <code>.git:ro</code> protection, and hard refusal to mount <code>~/.ssh</code>, <code>~/.aws</code>, or <code>~/.config/gh</code>. Underneath, <code>uv</code>, <code>mise</code>, <code>npm</code>, and <code>bun</code> refuse packages published fewer than seven days ago.
+              </p>
+            </div>
+          </article>
+        </div>
+
+        <!-- Asymmetric Architectural Spec Ledger (Bottom 4 Controls) -->
+        <div class="bunker-ledger-grid">
+          <article class="bunker-spec-cell" data-control="single-sudo" data-threats="sudo-fatigue">
+            <span class="mono-index">03 // SINGLE-AUTH SUDO</span>
+            <h3>One credential check, zero <code>NOPASSWD</code></h3>
+            <p>
+              macOS resets per-TTY sudo tickets whenever Ansible calls <code>os.setsid()</code>. <code>./groundhog ansible</code> enables pipelining and stages a temporary <code>visudo</code>-verified global ticket drop-in (<code>0440</code>) that self-deletes and runs <code>sudo -k</code> the instant the playbook exits.
+            </p>
+          </article>
+
+          <article class="bunker-spec-cell" data-control="gitleaks" data-threats="stolen-disk,rogue-agent">
+            <span class="mono-index">04 // GLOBAL SECRET HYGIENE</span>
+            <h3>Gitleaks wired into every <code>git init</code></h3>
+            <p>
+              Git's global <code>init.templateDir</code> automatically equips new repositories with staged-secret scanning before a commit lands, backed by <code>pre-push</code> commit-range checks and strict tests verifying zero personal paths in public files.
+            </p>
+          </article>
+
+          <article class="bunker-spec-cell" data-control="cooldowns" data-threats="supply-chain">
+            <span class="mono-index">05 // PINNED BOOTSTRAP</span>
+            <h3>Commit-pinned installer &amp; disable-scripts</h3>
+            <p>
+              Bootstrap pins the Homebrew installer to commit <code>870ddff5</code> and <code>community.general</code> to <code>13.2.0</code>, while <code>~/.npmrc</code> enforces <code>ignore-scripts=true</code> alongside <code>min-release-age=7</code> to neutralise postinstall trojans.
+            </p>
+          </article>
+
+          <article class="bunker-spec-cell" data-control="adopt" data-threats="stolen-disk,rogue-agent">
+            <span class="mono-index">06 // EXISTING MAC &amp; WORKTREES</span>
+            <h3>Rollback-safe <code>adopt</code> &amp; <code>gwt --sesh</code></h3>
+            <p>
+              Already mid-project on an older Mac? <code>./groundhog adopt --apply</code> snapshots conflicting dotfiles to a <code>0700</code> manifest, skips files holding secrets, restores cleanly via <code>clean --restore</code>, and isolates parallel agent branches with <code>gwt add --sesh</code>.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Terminal Launch Deck -->
+    <section class="cta-band" data-component="LaunchFooter">
+      <div class="container cta-console">
+        <div class="cta-copy">
+          <span class="section-kicker">06:15 // READY FOR DAILY WORK</span>
+          <h2>Put your next Mac rebuild on a 15-minute loop</h2>
+          <p>
+            Clone the public core, scaffold your private <code>custom/</code> repository with <code>./groundhog init-custom</code>, run <code>make verify</code> locally, or rehearse the entire build inside a disposable Tart macOS VM with <code>make vm-test</code>.
+          </p>
+        </div>
+        <div class="cta-actions">
+          <a href="https://github.com/gofastercloud/groundhog" class="btn btn-primary" target="_blank" rel="noopener">Explore on GitHub ↗</a>
           <a href="https://github.com/gofastercloud/groundhog/blob/main/AGENTIC.md" class="btn btn-secondary" target="_blank" rel="noopener">Read AGENTIC.md</a>
+          <a href="https://github.com/gofastercloud/groundhog/blob/main/SECURITY.md" class="btn btn-ghost" target="_blank" rel="noopener">SECURITY.md</a>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="site-footer container">
-    <p><strong>groundhog</strong> · MIT Licence · Built on Ansible, Homebrew, GNU Stow, Nushell, Ghostty, Neovim, Secretive, and OrbStack.</p>
+    <p>
+      <strong>groundhog</strong> · MIT Licence · Ansible, Homebrew, GNU Stow, Nushell, Ghostty, Neovim, Secretive &amp; OrbStack.
+    </p>
     <p class="footer-links">
       <a href="https://github.com/gofastercloud/groundhog" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/gofastercloud/groundhog/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
@@ -299,6 +596,129 @@
     </p>
   </footer>
 
+  <!-- Structured Wireframe & Next.js Migration Fixture Data -->
+  <script type="application/json" id="wireframe-data">
+  {
+    "brand": "groundhog",
+    "metaphor": "06:00 Chrono-Burrow",
+    "timeline": [
+      {
+        "hh": "06",
+        "mm": "00",
+        "code": "CYCLE 01 / FACTORY SILICON",
+        "title": "Unboxed Mac. Bare macOS login prompt.",
+        "summary": "Clone Groundhog onto fresh Apple Silicon and trigger the commit-pinned bootstrap script.",
+        "shell": "bash",
+        "cmd": "git clone https://github.com/gofastercloud/groundhog.git ~/groundhog && cd ~/groundhog && bash ansible/bootstrap.sh",
+        "hud": "06:00 // FACTORY RESET",
+        "gyroSpeed": 0.12
+      },
+      {
+        "hh": "06",
+        "mm": "03",
+        "code": "CYCLE 02 / PINNED TOOLCHAIN",
+        "title": "Commit-pinned Homebrew, Stow packages, and Nushell.",
+        "summary": "Bootstrap verifies commit 870ddff5, installs core Brewfile tools, and stows dotfiles with --no-folding protection.",
+        "shell": "nu",
+        "cmd": "./groundhog status",
+        "hud": "06:03 // BREW + STOW LINKED",
+        "gyroSpeed": 0.24
+      },
+      {
+        "hh": "06",
+        "mm": "07",
+        "code": "CYCLE 03 / SINGLE-TICKET HARDENING",
+        "title": "One sudo prompt. 4-tier root PAM and macOS defaults.",
+        "summary": "Pipelined Ansible applies macOS defaults, 7-day package cooldowns, and UID-0 PAM modules without Touch ID prompt spam.",
+        "shell": "nu",
+        "cmd": "./groundhog ansible --tags defaults,sudo,dev-tools",
+        "hud": "06:07 // PAM + PQC ARMED",
+        "gyroSpeed": 0.38
+      },
+      {
+        "hh": "06",
+        "mm": "11",
+        "code": "CYCLE 04 / PRIVATE OVERLAY GRAFT",
+        "title": "Separate custom/ Git repo links personal hosts and flags.",
+        "summary": "Scaffold or pull your git-ignored private overlay so personal SSH hosts, Brewfile apps, and Dock layout snap into place.",
+        "shell": "nu",
+        "cmd": "./groundhog init-custom; ./groundhog verify-custom",
+        "hud": "06:11 // CUSTOM/ VERIFIED",
+        "gyroSpeed": 0.52
+      },
+      {
+        "hh": "06",
+        "mm": "15",
+        "code": "CYCLE 05 / IDENTICAL HARDENED DESK",
+        "title": "Ghostty, Nushell, Secure Enclave SSH, and offline agent-box ready.",
+        "summary": "Launch an isolated git worktree session in tmux or run an untrusted coding loop inside the air-gapped container cage.",
+        "shell": "nu",
+        "cmd": "gwt add feature-branch --sesh",
+        "hud": "06:15 // DESK RESTORED",
+        "gyroSpeed": 0.16
+      }
+    ],
+    "layers": {
+      "core": {
+        "stratum": "STRATUM 01 // BEDROCK BASELINE",
+        "title": "01 · Public core (groundhog)",
+        "desc": "Hardware-agnostic defaults shared openly: Nushell + lean login zsh, Ghostty, Neovim, ML-KEM-768 outbound SSH, 7-day supply-chain cooldowns, and the stdlib Python CLI.",
+        "precedence": "Base layer · Overridden by custom/ and *.local",
+        "gitPolicy": "Tracked in public gofastercloud/groundhog",
+        "tree": "groundhog/\n├── ansible/            # Hardening roles & 5 opt-in flags (all false)\n├── homebrew/.Brewfile  # Core CLIs, Ghostty, OrbStack, Secretive & fonts\n├── zsh/ nushell/       # Minimal zsh launcher + primary Nushell config\n├── ghostty/ tmux/ nvim/# Terminal multiplexer & Lazy.nvim workbench\n├── ssh/.ssh/config     # Secretive Secure Enclave + ML-KEM-768 PQC KEX\n├── src/groundhog/      # Zero-dependency Python 3.11+ CLI & curses TUI\n├── custom.example/     # Clean template for ./groundhog init-custom\n└── tests/              # 198+ pytest & 246+ shell verification checks",
+        "note": "Pull upstream improvements whenever you want; zero personal emails, hostnames, or secrets ever touch this layer."
+      },
+      "custom": {
+        "stratum": "STRATUM 02 // PRIVATE GIT OVERLAY",
+        "title": "02 · Private overlay (groundhog/custom/)",
+        "desc": "Your own standalone private Git repository (such as groundhog-private), completely git-ignored by the public repo and validated by ./groundhog verify-custom.",
+        "precedence": "Middle layer · Overrides public defaults cleanly",
+        "gitPolicy": "Tracked in your separate private Git remote",
+        "tree": "custom/                 # Separate private Git repository\n├── config.yml          # Opt-in feature flags & personal dock_apps list\n├── Brewfile            # Work casks, cloud CLIs & optional App Store items\n├── gitconfig           # Personal user.name, email & allowed_signers\n├── links.conf          # Private SSH hosts, AWS profiles & agent configs\n├── copies.conf         # App-mutated JSON/plist files (link & capture)\n└── tasks.yml           # Private Ansible tasks (--tags custom)",
+        "note": "Run ./groundhog init-custom once on a fresh setup, or clone your existing private overlay straight into custom/."
+      },
+      "local": {
+        "stratum": "STRATUM 03 // EPHEMERAL MACHINE OVERRIDES",
+        "title": "03 · Machine local (*.local)",
+        "desc": "Single-Mac overrides for a loaner laptop, temporary client VPN host, or hardware-specific display tweak that should never propagate to your other machines.",
+        "precedence": "Highest precedence · Wins over both repos",
+        "gitPolicy": "Untracked · Stays strictly on one disk",
+        "tree": "ansible/vars/config.yml   # Single-Mac Ansible variable overrides\nhomebrew/.Brewfile.local  # Machine-only Homebrew formulae or casks\n~/.gitconfig.local        # Per-machine Enclave signing key or work email\n~/.ssh/config.local       # Temporary bastion or lab SSH host definitions\n~/.zshrc.local            # Local-only environment exports",
+        "note": "Experiment freely on one workstation without polluting either your public fork or your shared private overlay."
+      }
+    },
+    "presets": {
+      "minimal": {
+        "antigravity_enabled": false,
+        "remote_login_enabled": false,
+        "mosh_enabled": false,
+        "yubikey_enabled": false,
+        "immurok_enabled": false
+      },
+      "agentic": {
+        "antigravity_enabled": true,
+        "remote_login_enabled": false,
+        "mosh_enabled": true,
+        "yubikey_enabled": false,
+        "immurok_enabled": false
+      },
+      "roaming": {
+        "antigravity_enabled": true,
+        "remote_login_enabled": true,
+        "mosh_enabled": true,
+        "yubikey_enabled": true,
+        "immurok_enabled": false
+      },
+      "bunker": {
+        "antigravity_enabled": true,
+        "remote_login_enabled": false,
+        "mosh_enabled": false,
+        "yubikey_enabled": true,
+        "immurok_enabled": true
+      }
+    }
+  }
+  </script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
