@@ -101,20 +101,20 @@ const SCENES = {
   },
 
   agentic: {
-    label: '2. Parallel & Sandbox',
-    title: 'nu · ~/Code/app (gwt + agent-box)',
+    label: '2. Parallel Worktrees',
+    title: 'nu · ~/Code/app (gwt + verify)',
     idlePrompt: '~/Code/app-feat-auth-refresh > ',
-    caption: 'Parallel agent worktrees (gwt + sesh) & hardened offline agent-box',
+    caption: 'Parallel agent worktrees (gwt) & local-first verification',
     copy: [
-      'gwt add feat/auth-refresh --sesh',
+      'gwt add feat/auth-refresh',
       'gwt',
-      'agent-box -- make verify',
+      'make verify',
     ].join('\n'),
     steps: [
       {
         type: 'cmd',
         prompt: '~/Code/app main > ',
-        text: 'gwt add feat/auth-refresh --sesh',
+        text: 'gwt add feat/auth-refresh',
       },
       {
         type: 'out',
@@ -124,7 +124,7 @@ const SCENES = {
       {
         type: 'out',
         cls: 't-teal',
-        text: 'Copied .worktreeinclude entries -> attached tmux session app-feat-auth-refresh',
+        text: 'Copied confined .worktreeinclude entries -> cd ../app-feat-auth-refresh',
       },
       {
         type: 'cmd',
@@ -144,30 +144,16 @@ const SCENES = {
       {
         type: 'cmd',
         prompt: '~/Code/app-feat-auth-refresh > ',
-        text: 'agent-box -- make verify',
+        text: 'make verify',
       },
       {
         type: 'spinner',
-        pending: 'Auto-starting OrbStack & mounting hardened agent-box container...',
-        duration: 850,
-        doneBadge: '✓',
-        doneBadgeCls: 't-badge-teal',
-        doneText: 'agent-box: --user 1000:1000 --network=none --read-only --cap-drop=ALL',
-        doneCls: 't-teal',
-      },
-      {
-        type: 'out',
-        cls: 't-info',
-        text: 'Mounts: workspace :rw · .git :ro · sensitive host dirs blocked · --memory 4g --cpus 4',
-      },
-      {
-        type: 'spinner',
-        pending: 'Running offline make verify (ruff, ty, pytest, shellcheck)...',
+        pending: 'Running local-first checks (ruff, ty, pytest, gitleaks, ansible-lint)...',
         duration: 1050,
         progress: true,
         doneBadge: '✓',
         doneBadgeCls: 't-badge-ok',
-        doneText: 'pytest: 185 passed in 1.42s · test_setup.sh: 246+ checks green (zero network)',
+        doneText: 'make verify: all checks passed (zero secrets, zero warnings)',
         doneCls: 't-ok',
       },
     ],
@@ -343,7 +329,7 @@ const SCENES = {
       {
         type: 'out',
         cls: 't-info',
-        text: '  Conflicting dotfiles to back up: 4 (~/.zshrc, ~/.gitconfig, ~/.ssh/config, ~/.tmux.conf)',
+        text: '  Conflicting dotfiles to back up: 4 (~/.zshrc, ~/.zprofile, ~/.gitconfig, ~/.ssh/config)',
       },
       {
         type: 'out',
@@ -389,7 +375,7 @@ const SCENES = {
   },
 };
 
-/* ── Nushell / Ghostty Safe DOM Syntax Highlighter ──────────────────────── */
+/* ── Nushell Safe DOM Syntax Highlighter ────────────────────────────────── */
 const COMMAND_TOKEN_RE = /("(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\s+|o\+e>\||&&|\|\||\|)/g;
 
 function classifyToken(token, state) {
@@ -488,7 +474,7 @@ export function mountDemos(root, { copyText, prefersReducedMotion = false } = {}
     .join('');
 
   root.innerHTML = `
-    <div class="demo-shell" data-state="playing" tabindex="0" aria-label="Interactive Ghostty CLI demos">
+    <div class="demo-shell" data-state="playing" tabindex="0" aria-label="Interactive Nushell CLI demos">
       <div class="demo-chrome">
         <div class="demo-chrome-left">
           <span class="demo-dots" aria-hidden="true">
@@ -496,7 +482,7 @@ export function mountDemos(root, { copyText, prefersReducedMotion = false } = {}
             <span class="demo-dot"></span>
             <span class="demo-dot"></span>
           </span>
-          <span class="demo-title"><strong>ghostty</strong><span class="demo-title-detail"> · <span data-role="title">${SCENES.bootstrap.title}</span></span></span>
+          <span class="demo-title"><strong>nushell</strong><span class="demo-title-detail"> · <span data-role="title">${SCENES.bootstrap.title}</span></span></span>
         </div>
         <div class="demo-status">
           <span class="demo-status-dot" aria-hidden="true"></span>

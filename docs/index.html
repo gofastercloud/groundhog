@@ -261,7 +261,7 @@
           <track kind="captions" src="assets/demos/groundhog-showcase.vtt" srclang="en" label="English" default>
         </video>
         <figcaption class="video-caption">
-          <span><strong>Live capture</strong> · <code>./groundhog</code> CLI, offline <code>agent-box</code> containment, and private <code>custom/config.yml</code> wiring</span>
+          <span><strong>Live capture</strong> · <code>./groundhog</code> CLI, 7-day supply-chain cooldowns, and private <code>custom/config.yml</code> wiring</span>
           <span>5 interactive Ghostty scenes mounted below ↓</span>
         </figcaption>
       </figure>
@@ -402,16 +402,6 @@
               <span class="rocker-switch" aria-hidden="true"><span class="rocker-led"></span></span>
             </label>
 
-            <label class="toggle-row toggle-subrow" id="mosh-row">
-              <span class="switch-channel">CH 02B</span>
-              <span class="switch-copy">
-                <strong>Roaming Mosh UDP shell</strong>
-                <span class="toggle-desc"><code>mosh_enabled</code> · Requires inbound SSH above; keeps terminal sessions alive across Wi-Fi, train tunnels, and lid sleeps.</span>
-              </span>
-              <input type="checkbox" class="flag-toggle" data-flag="mosh_enabled" checked>
-              <span class="rocker-switch" aria-hidden="true"><span class="rocker-led"></span></span>
-            </label>
-
             <label class="toggle-row">
               <span class="switch-channel">CH 03</span>
               <span class="switch-copy">
@@ -509,20 +499,20 @@
             </div>
           </article>
 
-          <article class="bunker-feature-card" data-control="agent-box" data-threats="rogue-agent,supply-chain">
+          <article class="bunker-feature-card" data-control="supply-chain-buffer" data-threats="rogue-agent,supply-chain">
             <div class="bunker-photo-wrap">
               <img
                 src="images/agent-box-containment.jpg"
-                alt="Heavy optical-glass air-gapped containment cube clamped in black CNC aluminum brackets with disconnected cables outside the glass wall"
+                alt="Heavy optical-glass containment cube clamped in black CNC aluminum brackets with disconnected cables outside the glass wall"
                 class="bunker-photo"
                 loading="lazy"
               >
-              <span class="bunker-badge">02 · AIR-GAPPED AGENT-BOX &amp; 7-DAY COOLDOWNS</span>
+              <span class="bunker-badge">02 · 7-DAY COOLDOWNS &amp; HOST WALLS</span>
             </div>
             <div class="bunker-card-body">
-              <h3>Offline container cages and a seven-day registry buffer</h3>
+              <h3>Seven-day registry buffers and sealed local services</h3>
               <p>
-                Software deny lists fail the moment an unattended coding loop spawns a subshell. <code>agent-box</code> seals agents inside a non-root <code>1000:1000</code> container with <code>--network=none</code>, a read-only root filesystem, <code>--cap-drop=ALL</code>, <code>.git:ro</code> protection, and hard refusal to mount <code>~/.ssh</code>, <code>~/.aws</code>, or <code>~/.config/gh</code>. Underneath, <code>uv</code>, <code>mise</code>, <code>npm</code>, and <code>bun</code> refuse packages published fewer than seven days ago.
+                Every package manager enforces a mandatory cooling-off window: <code>uv</code>, <code>mise</code>, <code>npm</code> (with <code>ignore-scripts=true</code>), and <code>bun</code> refuse packages published fewer than seven days ago, while <code>pip</code> is blocked outside virtualenvs. Alongside, OrbStack keeps Docker, Linux machines, and SSH off the LAN behind macOS Application Firewall Stealth Mode.
               </p>
             </div>
           </article>
@@ -556,9 +546,9 @@
 
           <article class="bunker-spec-cell" data-control="adopt" data-threats="stolen-disk,rogue-agent">
             <span class="mono-index">06 // EXISTING MAC &amp; WORKTREES</span>
-            <h3>Rollback-safe <code>adopt</code> &amp; <code>gwt --sesh</code></h3>
+            <h3>Rollback-safe <code>adopt</code> &amp; <code>gwt</code></h3>
             <p>
-              Already mid-project on an older Mac? <code>./groundhog adopt --apply</code> snapshots conflicting dotfiles to a <code>0700</code> manifest, skips files holding secrets, restores cleanly via <code>clean --restore</code>, and isolates parallel agent branches with <code>gwt add --sesh</code>.
+              Already mid-project on an older Mac? <code>./groundhog adopt --apply</code> snapshots conflicting dotfiles to a <code>0700</code> manifest, skips files holding secrets, restores cleanly via <code>clean --restore</code>, and isolates parallel agent branches with <code>gwt add</code>.
             </p>
           </article>
         </div>
@@ -650,10 +640,10 @@
         "hh": "06",
         "mm": "15",
         "code": "CYCLE 05 / IDENTICAL HARDENED DESK",
-        "title": "Ghostty, Nushell, Secure Enclave SSH, and offline agent-box ready.",
-        "summary": "Launch an isolated git worktree session in tmux or run an untrusted coding loop inside the air-gapped container cage.",
+        "title": "Nushell, Secure Enclave SSH, and 7-day supply-chain cooldowns ready.",
+        "summary": "Spin up an isolated git worktree with confined .worktreeinclude copies and verify changes locally.",
         "shell": "nu",
-        "cmd": "gwt add feature-branch --sesh",
+        "cmd": "gwt add feature-branch",
         "hud": "06:15 // DESK RESTORED",
         "gyroSpeed": 0.16
       }
@@ -662,10 +652,10 @@
       "core": {
         "stratum": "STRATUM 01 // BEDROCK BASELINE",
         "title": "01 · Public core (groundhog)",
-        "desc": "Hardware-agnostic defaults shared openly: Nushell + lean login zsh, Ghostty, Neovim, ML-KEM-768 outbound SSH, 7-day supply-chain cooldowns, and the stdlib Python CLI.",
+        "desc": "Hardware-agnostic defaults shared openly: Nushell + lean login zsh, Neovim, ML-KEM-768 outbound SSH, 7-day supply-chain cooldowns, and the stdlib Python CLI.",
         "precedence": "Base layer · Overridden by custom/ and *.local",
         "gitPolicy": "Tracked in public gofastercloud/groundhog",
-        "tree": "groundhog/\n├── ansible/            # Hardening roles & 5 opt-in flags (all false)\n├── homebrew/.Brewfile  # Core CLIs, Ghostty, OrbStack, Secretive & fonts\n├── zsh/ nushell/       # Minimal zsh launcher + primary Nushell config\n├── ghostty/ tmux/ nvim/# Terminal multiplexer & Lazy.nvim workbench\n├── ssh/.ssh/config     # Secretive Secure Enclave + ML-KEM-768 PQC KEX\n├── src/groundhog/      # Zero-dependency Python 3.11+ CLI & curses TUI\n├── custom.example/     # Clean template for ./groundhog init-custom\n└── tests/              # 198+ pytest & 246+ shell verification checks",
+        "tree": "groundhog/\n├── ansible/            # Hardening roles & 4 opt-in flags (all false)\n├── homebrew/.Brewfile  # Core CLIs, OrbStack, Secretive & Nerd fonts\n├── zsh/ nushell/       # Minimal zsh launcher + primary Nushell config\n├── nvim/ lazygit/      # Lazy.nvim workbench, bat, btop, atuin & VS Code\n├── ssh/.ssh/config     # Secretive Secure Enclave + ML-KEM-768 PQC KEX\n├── src/groundhog/      # Zero-dependency Python 3.11+ CLI & curses TUI\n├── custom.example/     # Clean template for ./groundhog init-custom\n└── tests/              # Strict pytest, pre-commit & shell verification",
         "note": "Pull upstream improvements whenever you want; zero personal emails, hostnames, or secrets ever touch this layer."
       },
       "custom": {
@@ -691,28 +681,24 @@
       "minimal": {
         "antigravity_enabled": false,
         "remote_login_enabled": false,
-        "mosh_enabled": false,
         "yubikey_enabled": false,
         "immurok_enabled": false
       },
       "agentic": {
         "antigravity_enabled": true,
         "remote_login_enabled": false,
-        "mosh_enabled": true,
         "yubikey_enabled": false,
         "immurok_enabled": false
       },
       "roaming": {
         "antigravity_enabled": true,
         "remote_login_enabled": true,
-        "mosh_enabled": true,
         "yubikey_enabled": true,
         "immurok_enabled": false
       },
       "bunker": {
         "antigravity_enabled": true,
         "remote_login_enabled": false,
-        "mosh_enabled": false,
         "yubikey_enabled": true,
         "immurok_enabled": true
       }

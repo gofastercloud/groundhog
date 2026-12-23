@@ -33,53 +33,29 @@ Software deny lists catch mistakes, but they are not OS boundaries — an unsand
 | Hardware-bound SSH | [Secretive](https://github.com/maxgoedjen/secretive) Secure Enclave keys + `ForwardAgent no` | There is no `~/.ssh/id_ed25519` file on disk for an agent to exfiltrate. |
 | Supply-chain cooldowns | 7-day release delays in `uv` (`exclude-newer = "7 days"`), `mise` (`minimum_release_age = "7d"`), `npm` (`min-release-age=7` + `ignore-scripts=true`), and `bun` (`~/.bunfig.toml`: `minimumReleaseAge = 604800`) + venv-only `pip` | Blocks freshly published supply-chain malware (TeamPCP-style attacks) and malicious `postinstall` hooks when agents install dependencies. |
 | Git and secret hygiene | Global Git `init.templateDir` Gitleaks hook, `pre-commit` + `pre-push` Gitleaks range scanning, `git` `fsckObjects=true`, `trufflehog`, `osv-scanner` | Every brand-new repo gets staged-secret protection automatically, and `--no-verify` commits are caught before push. |
-| Container and host walls | Root-owned PAM staging (`/usr/local/lib/pam/`), OrbStack LAN/SSH exposure off, macOS Firewall + Stealth Mode, 60s `sudo` cache (no `NOPASSWD`), offline `agent-box` | Keeps local services off the LAN, stops user-writable PAM escalation, and gives you a zero-credential container sandbox on demand. |
+| Host walls | Root-owned PAM staging (`/usr/local/lib/pam/`), OrbStack LAN/SSH exposure off, macOS Firewall + Stealth Mode, 60s `sudo` cache (no `NOPASSWD`) | Keeps local services off the LAN and stops user-writable PAM escalation. |
 
-## 3. Run parallel agents cleanly with `gwt` and `sesh`
+## 3. Run parallel agents cleanly with `gwt`
 
-Running two agents in the same checkout corrupts lockfiles and creates conflicts over uncommitted edits. Groundhog ships a `gwt` helper in Nushell (`autoload/git.nu`) wired to `sesh` and `tmux`:
+Running two agents in the same checkout corrupts lockfiles and creates conflicts over uncommitted edits. Groundhog ships a `gwt` helper in Nushell (`autoload/git.nu`) for fast sibling worktrees:
 
 ```nu
-# Spin up a sibling worktree on a new branch and jump straight into its tmux session
-gwt add feat/auth-refresh --sesh
+# Spin up a sibling worktree on a new branch and cd straight into it
+gwt add feat/auth-refresh
 
 # List active worktrees as a structured Nushell table
 gwt
 
-# Jump back into an existing worktree session
+# Jump back into an existing worktree
 gwt open feat/auth-refresh
 
 # Clean up once the PR is merged
 gwt rm feat/auth-refresh
 ```
 
-If a repo has a `.worktreeinclude` file (one relative path per line, such as local non-secret config files), `gwt add` copies those into the fresh worktree automatically.
+If a repo has a `.worktreeinclude` file (one relative path per line, such as local non-secret config files), `gwt add` copies those into the fresh worktree automatically (while blocking absolute paths, `..` traversal, and symlinks).
 
-## 4. Isolate untrusted repos and test runs with `agent-box`
-
-When you want to inspect an unfamiliar repository, test an autonomous loop, or run untrusted install or test scripts, use `agent-box` (`~/.local/bin/agent-box` / `autoload/orb.nu`). It auto-starts OrbStack if stopped, auto-builds Groundhog's lightweight non-root `groundhog-agent-box:latest` image (Python 3.13, `uv` with 7-day cooldown, `ruff`, `pytest`, `git`, `ripgrep`, `make`), and launches a disposable container (`--rm --init`) with:
-
-- Non-root execution and resource caps: `--user 1000:1000`, `--read-only` root filesystem, `--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--pids-limit 256`, `--memory 4g`, and `--cpus 4` (tunable via `--memory` / `--cpus`).
-- Only your target directory mounted at `/workspace`, with sensitive-dir mount guards: refuses to mount `/`, `/Users`, `$HOME`, `~/.config`, or `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/groundhog`, `~/.config/gh` (and their subtrees) unless you explicitly pass `--allow-sensitive-dir`.
-- Read-only `.git` by default: overlays `${MOUNT_DIR}/.git` at `/workspace/.git:ro` and refuses symlinked `.git` paths so untrusted code cannot tamper with Git hooks or `.git/config` (pass `--rw-git` only when read-write `.git` access is needed).
-- Network disabled by default (`--network=none`; pass `--net` only when outbound access is required).
-
-```nu
-# Offline interactive sandbox on the current directory
-agent-box
-
-# Run tests/verify offline in a worktree
-agent-box -- make verify
-agent-box --dir ../wt -- uv run pytest -q
-
-# Rebuild the local groundhog-agent-box image
-agent-box --build
-
-# Custom image with outbound network and higher memory cap
-agent-box --net --memory 8g --image python:3.13-slim
-```
-
-## 5. Secrets and MCP hygiene
+## 4. Secrets and MCP hygiene
 
 - Organise secrets outside Groundhog. Groundhog does not keep a plaintext secrets file on disk. Use your preferred secrets manager (such as 1Password CLI `op run`, macOS Keychain, or `sops`/`age`) to inject credentials per command instead of exporting them globally or dropping live `.env` files inside agent workspaces.
 - Prefer local CLIs over stacking MCP servers. Tools like `gh`, `uv`, `ruff`, `ast-grep`, `jq`, `yq`, and `difftastic` burn far fewer context tokens than large MCP schemas and avoid running unpinned `npx -y` servers.
