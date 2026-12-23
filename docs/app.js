@@ -347,21 +347,12 @@ function updateYamlPreview() {
     flags[input.dataset.flag] = input.checked;
   });
 
-  const moshRow = document.getElementById('mosh-row');
-  const moshInput = document.querySelector('.flag-toggle[data-flag="mosh_enabled"]');
-  if (moshRow && moshInput) {
-    moshInput.disabled = !flags.remote_login_enabled;
-    moshRow.classList.toggle('is-disabled', !flags.remote_login_enabled);
-  }
-
   // Live security posture readout
   const portsEl = document.getElementById('posture-ports');
   const pamEl = document.getElementById('posture-pam');
   if (portsEl) {
     if (!flags.remote_login_enabled) {
       portsEl.textContent = '0 listening (sealed)';
-    } else if (flags.mosh_enabled) {
-      portsEl.textContent = 'TCP 22 (ML-KEM-768) + UDP Mosh';
     } else {
       portsEl.textContent = 'TCP 22 (ML-KEM-768 key-only)';
     }
@@ -380,11 +371,6 @@ function updateYamlPreview() {
     '',
     `antigravity_enabled: ${flags.antigravity_enabled}`,
     `remote_login_enabled: ${flags.remote_login_enabled}`,
-  ];
-  if (flags.remote_login_enabled) {
-    lines.push(`mosh_enabled: ${flags.mosh_enabled}`);
-  }
-  lines.push(
     `yubikey_enabled: ${flags.yubikey_enabled}`,
     `immurok_enabled: ${flags.immurok_enabled}`,
     '',
@@ -392,8 +378,8 @@ function updateYamlPreview() {
     '  - /System/Applications/Mail.app',
     '  - /Applications/Google Chrome.app',
     '  - /Applications/Visual Studio Code.app',
-    '  - /Applications/Ghostty.app',
-  );
+    '  - /System/Applications/System Settings.app',
+  ];
 
   const out = document.getElementById('yaml-output');
   if (out) out.textContent = lines.join('\n');

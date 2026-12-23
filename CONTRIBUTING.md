@@ -26,7 +26,7 @@ Verification runs locally through Git hooks instead of hosted CI, so install the
    ```bash
    make verify
    ```
-   This runs `pre-commit` (Gitleaks, ShellCheck, `yamllint`, `ruff`, `ty`, hardcoded-path check), `pytest`, `tests/test_setup.sh`, the Nushell startup check, Ghostty/tmux/Neovim config validation, Ansible syntax and lint checks (`production` profile), and `verify-custom`.
+   This runs `pre-commit` (Gitleaks, ShellCheck, `yamllint`, `ruff`, `ty`, hardcoded-path check), `pytest`, `tests/test_setup.sh`, the Nushell startup check, Neovim config validation, Ansible syntax and lint checks (`production` profile), and `verify-custom`.
 6. Open a pull request explaining what changed and why.
 
 ## Adding a new Stow package
