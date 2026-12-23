@@ -74,10 +74,10 @@
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
     },
     "integrity": {
-      "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js": "sha384-GY5FqjttLCFRt/McQbyaVdCk2O1IQtOeX8Py6NfD89BIAsIyJFRl4UgSXrk2vXAk"
+      "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js": "sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn"
     }
   }
   </script>
@@ -540,7 +540,7 @@
             <span class="mono-index">05 // PINNED BOOTSTRAP</span>
             <h3>Commit-pinned installer &amp; disable-scripts</h3>
             <p>
-              Bootstrap pins the Homebrew installer to commit <code>870ddff5</code> and <code>community.general</code> to <code>13.2.0</code>, while <code>~/.npmrc</code> enforces <code>ignore-scripts=true</code> alongside <code>min-release-age=7</code> to neutralise postinstall trojans.
+              Bootstrap pins the Homebrew installer to a verified commit SHA and <code>community.general</code> to an exact release, while <code>~/.npmrc</code> enforces <code>ignore-scripts=true</code> alongside <code>min-release-age=7</code> to neutralise postinstall trojans.
             </p>
           </article>
 
@@ -608,7 +608,7 @@
         "mm": "03",
         "code": "CYCLE 02 / PINNED TOOLCHAIN",
         "title": "Commit-pinned Homebrew, Stow packages, and Nushell.",
-        "summary": "Bootstrap verifies commit 870ddff5, installs core Brewfile tools, and stows dotfiles with --no-folding protection.",
+        "summary": "Bootstrap fetches the commit-pinned Homebrew installer, installs core Brewfile tools, and stows dotfiles with --no-folding protection.",
         "shell": "nu",
         "cmd": "./groundhog status",
         "hud": "06:03 // BREW + STOW LINKED",

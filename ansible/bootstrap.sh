@@ -16,7 +16,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOTFILES_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-HOMEBREW_INSTALL_COMMIT="870ddff5dbe61d293a8b4a763090d125e59048a1"
+HOMEBREW_INSTALL_COMMIT="6096e4c85b4908be92dafd6e9a49633622a0003e"
 HOMEBREW_INSTALL_URL="https://raw.githubusercontent.com/Homebrew/install/${HOMEBREW_INSTALL_COMMIT}/install.sh"
 
 CUSTOM_REPO=""

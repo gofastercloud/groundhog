@@ -213,7 +213,7 @@ assert_contains "$ROOT/skills/groundhog/SKILL.md" 'name: groundhog'
 [[ -f "$ROOT/docs/demos.css" ]] || fail "missing docs/demos.css"
 [[ -f "$ROOT/docs/assets/demos/groundhog-showcase.mp4" ]] || fail "missing docs/assets/demos/groundhog-showcase.mp4"
 [[ -f "$ROOT/docs/assets/demos/groundhog-showcase.vtt" ]] || fail "missing docs/assets/demos/groundhog-showcase.vtt"
-assert_contains "$ROOT/docs/index.html" 'sha384-GY5FqjttLCFRt/McQbyaVdCk2O1IQtOeX8Py6NfD89BIAsIyJFRl4UgSXrk2vXAk'
+assert_contains "$ROOT/docs/index.html" 'sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn'
 assert_contains "$ROOT/docs/index.html" 'href="style.css"'
 assert_contains "$ROOT/docs/index.html" 'href="demos.css"'
 assert_contains "$ROOT/docs/index.html" 'src="app.js"'
