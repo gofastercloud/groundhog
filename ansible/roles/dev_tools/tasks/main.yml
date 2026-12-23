@@ -3,7 +3,6 @@
 #
 # REMOVED (now managed elsewhere):
 #   - git config       → git/.gitconfig (stow)
-#   - ghostty config   → ghostty/.config/ghostty/config (stow)
 #   - aws config       → aws/.aws/config (manual symlink)
 #   - starship config  → (user uses oh-my-posh, not starship)
 #   - vscode           → vscode/Library/Application Support/Code/User (stow)
@@ -111,25 +110,6 @@
     dest: "{{ home_dir }}/.local/bin/interactive-shell"
     mode: "0755"
     src: interactive-shell.j2
-
-- name: Install Ghostty tmux launcher
-  ansible.builtin.template:
-    dest: "{{ home_dir }}/.local/bin/ghostty-tmux"
-    mode: "0755"
-    src: ghostty-tmux.j2
-
-- name: Install mobile tmux grouped session launcher
-  ansible.builtin.template:
-    dest: "{{ home_dir }}/.local/bin/mobile-tmux"
-    mode: "0755"
-    src: mobile-tmux.j2
-
-- name: Link hardened agent-box CLI into ~/.local/bin
-  ansible.builtin.file:
-    src: "{{ dotfiles_dir }}/scripts/agent-box.sh"
-    dest: "{{ home_dir }}/.local/bin/agent-box"
-    state: link
-    force: true
 
 # Clean up legacy NVM links left behind from before the mise migration.
 - name: Check for legacy NVM tool symlinks in ~/.local/bin

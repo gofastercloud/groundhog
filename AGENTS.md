@@ -42,7 +42,7 @@ Groundhog manages a macOS developer workstation with Ansible, Homebrew, GNU Stow
 
 Verification is **local-first** (`pre-commit` + `pre-push` hooks, no hosted CI). Before finishing any edit in `groundhog`:
 1. Update `tests/test_setup.sh` and `tests/test_groundhog.py` if you added/removed packages, feature flags, roles, CLI commands, or config invariants.
-2. Run **`make verify`** (strict — fails on missing tools unless `ALLOW_SKIP=1`; runs Gitleaks, ShellCheck, `yamllint`, `ruff`, `ty`, `pytest`, `tests/test_setup.sh`, Nushell startup check, Ghostty/tmux/Neovim validation, Ansible syntax & lint, and `verify-custom`) — never weaken or skip tests to pass.
+2. Run **`make verify`** (strict — fails on missing tools unless `ALLOW_SKIP=1`; runs Gitleaks, ShellCheck, `yamllint`, `ruff`, `ty`, `pytest`, `tests/test_setup.sh`, Nushell startup check, Neovim validation, Ansible syntax & lint, and `verify-custom`) — never weaken or skip tests to pass.
 3. Confirm no personal data or `/Users/` paths leaked into `groundhog`.
 
 Useful commands:

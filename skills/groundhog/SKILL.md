@@ -5,7 +5,7 @@ description: >-
   GNU Stow, Nushell, PQC SSH, and a git-ignored custom/ private overlay).
   Use whenever the user asks to install or remove a Mac app, CLI, cask, font,
   or VS Code extension; change a macOS default, Dock item, or desktop app
-  setting; edit dotfiles (Nushell, Zsh, Ghostty, tmux, Neovim, Git, SSH,
+  setting; edit dotfiles (Nushell, Zsh, Neovim, Git, SSH,
   VS Code); toggle an optional Groundhog role; or verify/apply workstation
   changes.
 ---
@@ -44,7 +44,7 @@ Groundhog splits state cleanly across three layers:
 5. If you added a core package to public `homebrew/.Brewfile`, add an assertion in `tests/test_setup.sh` if it is a core invariant.
 
 ### B. Edit dotfiles or add a new Stow package
-- Edit tracked files inside the repo (`zsh/`, `nushell/`, `ghostty/`, `tmux/`, `nvim/`, `git/`, `vscode/`, etc.), never directly in `$HOME` if unlinked.
+- Edit tracked files inside the repo (`zsh/`, `nushell/`, `nvim/`, `git/`, `vscode/`, etc.), never directly in `$HOME` if unlinked.
 - Stateful directories (`git`, `gh`, `vscode`, `nushell`) **must** stay in `NO_FOLDING_PACKAGES` (`src/groundhog/config.py`) so caches, tokens, and shell history never land in Git.
 - Directories with untracked runtime state (`~/.ssh`, `~/.aws`, `~/.gemini`) use file-level symlinks via `manual_links()` or `custom/links.conf`.
 - Files rewritten atomically by apps (which break symlinks) belong in `custom/copies.conf`. Pull live app edits back with `./groundhog capture`.
@@ -74,7 +74,7 @@ When a user already has a configured Mac and wants to adopt Groundhog safely wit
 
 - **Zero personal leaks in public `groundhog`**: Never commit `/Users/<name>`, emails, private hostnames/IPs, licence keys, or secrets.
 - **No bundled secrets management**: Never store API tokens or `.env` files in either repo; instruct the user to keep secrets in their own secrets manager (`op run`, macOS Keychain, `sops`, etc.).
-- **Preserve supply-chain cooldowns**: Keep the 7-day cooldowns in `uv.toml.j2` (`exclude-newer = "7 days"`), `mise.toml.j2` (`minimum_release_age = "7d"`), `npmrc.j2` (`min-release-age=7` + `ignore-scripts=true`), and `bunfig.toml.j2` (`minimumReleaseAge = 604800`), and keep pinned SHAs for tmux plugins, Homebrew's installer, and Ansible Galaxy.
+- **Preserve supply-chain cooldowns**: Keep the 7-day cooldowns in `uv.toml.j2` (`exclude-newer = "7 days"`), `mise.toml.j2` (`minimum_release_age = "7d"`), `npmrc.j2` (`min-release-age=7` + `ignore-scripts=true`), and `bunfig.toml.j2` (`minimumReleaseAge = 604800`), and keep pinned SHAs for Homebrew's installer and Ansible Galaxy.
 - **Root-owned PAM staging only — never edit `/etc/pam.d/sudo` or add `NOPASSWD: ALL`**: PAM edits go only through `roles/sudo/templates/sudo_local.j2`, with third-party modules staged as root-owned copies under `/usr/local/lib/pam/` (and `/etc/Yubico/u2f_keys` `0400`) and validated for UID `0` ownership and non-group/world-writable modes by `roles/sudo/tasks/check_pam_modules.yml`.
 - **Keep post-run scripts out of `/tmp`**: Post-playbook scripts live in `~/.cache/groundhog/finalise.sh` (mode `0700`).
 - **Keep `src/groundhog/` zero-dependency**: Runtime CLI and `curses` TUI code uses Python stdlib only.

@@ -9,9 +9,7 @@ from pathlib import Path
 STOW_PACKAGES: tuple[str, ...] = (
     "zsh",
     "git",
-    "tmux",
     "nvim",
-    "ghostty",
     "gh",
     "atuin",
     "bat",
@@ -24,9 +22,6 @@ STOW_PACKAGES: tuple[str, ...] = (
 # Never fold these directories into single directory symlinks because apps write
 # untracked runtime state, caches, or tokens alongside configuration files.
 NO_FOLDING_PACKAGES: frozenset[str] = frozenset({"git", "gh", "vscode", "nushell"})
-
-TPM_REPO = "https://github.com/tmux-plugins/tpm"
-TPM_COMMIT = "99469c4a9b1ccf77fade25842dc7bafbc8ce9946"
 
 # Pinned Homebrew/install commit SHA (avoids blind curl-pipe-bash from HEAD).
 HOMEBREW_INSTALL_COMMIT = "870ddff5dbe61d293a8b4a763090d125e59048a1"

@@ -54,16 +54,3 @@ def dprune [--volumes] {
     if $volumes { ^docker system prune --volumes -f } else { ^docker system prune -f }
   }
 }
-
-# Spin up a disposable, isolated container sandbox mounting ONLY the target
-# directory at /workspace (zero ~/.ssh, ~/.aws, ~/.config/private, or host env).
-# Auto-starts OrbStack if stopped and auto-builds groundhog-agent-box:latest.
-# Network is disabled by default; pass --net only when outbound access is needed.
-#   agent-box                                   offline groundhog-agent-box shell on $PWD
-#   agent-box -- make verify                    run a command offline inside the sandbox
-#   agent-box --net --image python:3.13-slim    custom image with outbound network
-#   agent-box --build                           rebuild groundhog-agent-box:latest
-def --wrapped agent-box [...args: string] {
-  let bin = (which agent-box | where type == external | get -o 0.path | default ($env.HOME | path join ".local/bin/agent-box"))
-  ^$bin ...$args
-}

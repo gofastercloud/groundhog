@@ -51,7 +51,7 @@ def build_menu_items() -> list[MenuItem]:
         MenuItem(
             key="link",
             title="Link Dotfiles & Hooks",
-            description="Stow configs, link custom overlay, install hooks, update tmux/bat",
+            description="Stow configs, link custom overlay, install hooks, update bat",
             action=lambda p: cmd_link(p),
         ),
         MenuItem(

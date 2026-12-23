@@ -8,7 +8,6 @@ import sys
 from groundhog import __version__
 from groundhog.adopt import cmd_adopt, cmd_clean
 from groundhog.config import GroundhogPaths
-from groundhog.helpers import tmux_copy_last
 from groundhog.ops import (
     cmd_ansible,
     cmd_apply,
@@ -54,7 +53,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_link = sub.add_parser("link", help="Stow configs, link manual/custom files, and hooks")
     p_link.add_argument("--skip-hooks", action="store_true", help="Skip pre-commit hook setup")
-    p_link.add_argument("--skip-tmux", action="store_true", help="Skip TPM/tmux plugin install")
     p_link.add_argument("--skip-bat", action="store_true", help="Skip bat theme cache rebuild")
 
     sub.add_parser("unlink", help="Unstow all Stow-managed dotfile packages")
@@ -94,12 +92,6 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="Preview removals/restores without changes"
     )
 
-    p_tmux = sub.add_parser(
-        "tmux-copy-last",
-        help="Capture active tmux pane's last command output to pbcopy",
-    )
-    p_tmux.add_argument("pane_id", help="tmux pane ID (e.g. %%0)")
-
     return parser
 
 
@@ -135,7 +127,6 @@ def main(argv: list[str] | None = None, *, paths: GroundhogPaths | None = None) 
         return cmd_link(
             resolved,
             skip_hooks=args.skip_hooks,
-            skip_tmux=args.skip_tmux,
             skip_bat=args.skip_bat,
         )
     if args.command == "unlink":
@@ -161,8 +152,6 @@ def main(argv: list[str] | None = None, *, paths: GroundhogPaths | None = None) 
             restore_latest=(args.restore == "__LATEST__"),
             dry_run=args.dry_run,
         )
-    if args.command == "tmux-copy-last":
-        return tmux_copy_last(args.pane_id)
 
     parser.print_help()
     return 1

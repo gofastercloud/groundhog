@@ -10,7 +10,6 @@ import pytest
 
 from groundhog import adopt as adopt_mod
 from groundhog.adopt import (
-    MANAGED_BIN_NAMES,
     AdoptPlan,
     _apply_adopt_files,
     _backup_conflicts,
@@ -141,7 +140,7 @@ def test_clean_removes_managed_links_and_restores_backup(
     (paths.home_dir / ".ssh" / "config").unlink()
     (paths.home_dir / ".ssh" / "config").symlink_to(paths.repo_dir / "ssh" / ".ssh" / "config")
     paths.local_bin_dir.mkdir(parents=True, exist_ok=True)
-    wrapper = paths.local_bin_dir / "agent-box"
+    wrapper = paths.local_bin_dir / "interactive-shell"
     wrapper.write_text("#!/usr/bin/env bash\n# Managed by Groundhog\n", encoding="utf-8")
 
     # Stub cmd_unlink so stow isn't required in unit tests.
@@ -304,17 +303,3 @@ def test_apply_adopt_files_skips_dangling_symlinks_and_quotes_dock_apps(tmp_path
     cfg_text = (paths.custom_dir / "config.yml").read_text(encoding="utf-8")
     assert '  - "/Applications/Ghostty.app"\n' in cfg_text
     assert f"  - {json.dumps(tricky_app)}\n" in cfg_text
-
-
-def test_managed_bin_names_includes_mobile_tmux_and_clean_removes_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    assert "mobile-tmux" in MANAGED_BIN_NAMES
-    paths = _make_fake_repo(tmp_path)
-    paths.local_bin_dir.mkdir(parents=True)
-    mobile_bin = paths.local_bin_dir / "mobile-tmux"
-    mobile_bin.write_text("#!/bin/zsh\n# Managed by Groundhog\n", encoding="utf-8")
-    monkeypatch.setattr("groundhog.adopt.cmd_unlink", lambda _: 0)
-
-    assert cmd_clean(paths, dry_run=False) == 0
-    assert not mobile_bin.exists()

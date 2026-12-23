@@ -8,7 +8,7 @@
 
 [Interactive site](https://groundhog.davebarton.cc/) · [Agentic coding guide](AGENTIC.md) · [Security policy](SECURITY.md) · [Agent skill](skills/groundhog/SKILL.md) · [Changelog](CHANGELOG.md)
 
-Groundhog is a macOS workstation setup built on [Ansible](https://docs.ansible.com/), [Homebrew](https://brew.sh/), [GNU Stow](https://www.gnu.org/software/stow/), and a zero-dependency Python CLI and `curses` TUI (`./groundhog`). It sets up a Nushell-first terminal (Ghostty, tmux, Neovim, Catppuccin Mocha), `uv`, `mise`, `npm`, and `bun` with 7-day supply-chain cooldowns, post-quantum-first SSH with [Secretive](https://github.com/maxgoedjen/secretive), root-owned `sudo` PAM staging, sensible macOS defaults, VS Code settings and extensions, and hardened OrbStack settings.
+Groundhog is a macOS workstation setup built on [Ansible](https://docs.ansible.com/), [Homebrew](https://brew.sh/), [GNU Stow](https://www.gnu.org/software/stow/), and a zero-dependency Python CLI and `curses` TUI (`./groundhog`). It sets up a Nushell-first shell environment (Neovim, Catppuccin Mocha), `uv`, `mise`, `npm`, and `bun` with 7-day supply-chain cooldowns, post-quantum-first SSH with [Secretive](https://github.com/maxgoedjen/secretive), root-owned `sudo` PAM staging, sensible macOS defaults, VS Code settings and extensions, and hardened OrbStack settings.
 
 Personal configuration (paid apps, Mac App Store installs, homelab SSH hosts, cloud profiles, YubiKey or fingerprint-key plumbing, and your Dock) lives in your own separate private Git repo cloned into `custom/`. Groundhog ignores `custom/`, so you can pull updates from upstream without fighting merge conflicts in your Brewfile or worrying about pushing private config to a public repo.
 
@@ -78,7 +78,7 @@ If you only want the dotfiles without Ansible:
 
 ```bash
 brew install stow
-./groundhog link --skip-hooks --skip-tmux --skip-bat
+./groundhog link --skip-hooks --skip-bat
 ```
 
 ### Why `./groundhog ansible` instead of plain `ansible-playbook`?
@@ -147,11 +147,11 @@ macOS stops scripts from granting privacy permissions, creating Secure Enclave k
 
 ## What is included
 
-- Terminal and shell: [Nushell](https://www.nushell.sh/) as the default interactive shell, launched from a lean `zsh` login shell (`~/.local/bin/interactive-shell`) so `PATH`, `mise` shims, `JAVA_HOME`, and `SSH_AUTH_SOCK` work consistently in Ghostty, tmux, and VS Code. `zsh` stays available as a minimal fallback (`DOTFILES_SHELL=zsh`). Includes Ghostty, pinned tmux plugins and `sesh` (`Ctrl-a T` session picker, `Ctrl-a y` or `cplast` to copy the last command's output), `oh-my-posh`, `atuin`, `fzf`, `carapace`, `zoxide`, and `yazi`.
+- Terminal and shell: [Nushell](https://www.nushell.sh/) as the default interactive shell, launched from a lean `zsh` login shell (`~/.local/bin/interactive-shell`) so `PATH`, `mise` shims, `JAVA_HOME`, and `SSH_AUTH_SOCK` work consistently in terminals and VS Code. `zsh` stays available as a minimal fallback (`DOTFILES_SHELL=zsh`). Includes `oh-my-posh`, `atuin`, `fzf`, `carapace`, `zoxide`, and `yazi`.
 - Editors and runtimes: Neovim (`lazy.nvim`), VS Code (`settings.json`, `keybindings.json`, 24 extensions, and `duti` code/text file associations), `uv` for Python (7-day `exclude-newer` cooldown, `pip` blocked outside virtualenvs), `mise` for Node (7-day `minimum_release_age` cooldown), `npm` (`ignore-scripts=true` + 7-day `min-release-age`), `bun` (`~/.bunfig.toml`: 7-day `minimumReleaseAge = 604800`), `ruff`, `ty`, `pyright`, and `go`.
 - Desktop app defaults: OrbStack (`docker.expose_ports_to_lan=false`, `machines.expose_ports_to_lan=false`, `ssh.expose_port=false`), Shottr (`Cmd+Shift+3/4/5` + OCR, telemetry off), and BetterDisplay (portable DDC shortcut, Sparkle profile info off).
 - Security: PQC-first SSH (`mlkem768x25519-sha256`), AEAD-only ciphers, ETM-only MACs, Secretive agent integration, root-owned PAM staging under `/usr/local/lib/pam/` (with UID 0 and non-writable checks in `check_pam_modules.yml`), macOS Application Firewall with Stealth Mode, AirPlay Receiver and AirDrop discoverability off, 60-second `sudo` cache, private `~/.cache/groundhog/finalise.sh` (`0700`), global Git `init.templateDir` Gitleaks hook, and local pre-commit/pre-push secret scanning.
-- Autonomous agent stack: hardened baseline for Antigravity (`~/.gemini/config/skills` and templated `trustedWorkspaces`), and pre-baked offline `groundhog-agent-box` containers (`agent-box -- make verify`, `--user 1000:1000`, `.git:ro`, sensitive-dir mount guards, auto-starting OrbStack). See [AGENTIC.md](AGENTIC.md).
+- Autonomous agent stack: hardened baseline for Antigravity (`~/.gemini/config/skills` and templated `trustedWorkspaces`). See [AGENTIC.md](AGENTIC.md).
 
 ### Optional feature flags
 
@@ -160,57 +160,9 @@ Off by default in `ansible/vars/default.config.yml`; turn on what you use in `cu
 | Flag | Default | What it does |
 |------|---------|--------------|
 | `remote_login_enabled` | `false` | Enables macOS Remote Login with `/etc/ssh/sshd_config.d/050-hardening.conf` (loads ahead of Apple's `100-macos.conf` so PQC KEX wins) |
-| `mosh_enabled` | `true` | Allows Homebrew `mosh-server` through the firewall when `remote_login_enabled` is on |
 | `antigravity_enabled` | `false` | Templates `~/.gemini/antigravity-cli/settings.json` with `trustedWorkspaces`, links `skills/groundhog` into `~/.gemini/config/skills`, and cleans legacy `~/.gemini/antigravity/skills/groundhog` links |
 | `yubikey_enabled` | `false` | Enables the `yubikey` role and stages root-owned `/usr/local/lib/pam/pam_u2f.so` (+ relocated dylibs) and `/etc/Yubico/u2f_keys` (`0400`) once `~/.config/Yubico/u2f_keys` exists |
 | `immurok_enabled` | `false` | Pins `immurok` defaults (SSH agent/Quick Fill off, password fill/authorisation on) and gates `pam_immurok` in `sudo_local` and `/etc/pam.d/authorization` on strong-key auth |
-
-## Mobile Access (Prompt 3 + Mosh + Tailscale)
-
-Groundhog supports roaming iPhone and iPad terminal sessions using [Panic Prompt 3](https://panic.com/prompt/), Mosh, and Tailscale, attaching straight into your shared desktop `tmux` and Nushell workspace.
-
-### Server prerequisites
-
-- Set `remote_login_enabled: true` and `mosh_enabled: true` in `custom/config.yml` (or `ansible/vars/config.yml`) and apply with `./groundhog ansible --tags defaults,dev-tools`. This enables macOS Remote Login with hardened `sshd` (`050-hardening.conf`), stages `~/.local/bin/mobile-tmux`, and allows `sshd` and Homebrew `mosh-server` through the macOS Application Firewall.
-- Install and sign in to Tailscale on both your Mac and iOS device (and approve its Network Extension under *System Settings > General > Login Items & Extensions*). Mosh's UDP traffic (`60000-61000`) stays inside your Tailscale tailnet, so no router port-forwarding is needed.
-
-### Prompt 3 server settings
-
-Create a server entry in Prompt 3 pointing at your Mac's Tailscale hostname (or MagicDNS name) with:
-
-- Protocol: Mosh
-- Mosh Server Path: `/opt/homebrew/bin/mosh-server` (`zsh/.zshenv` also prepends `/opt/homebrew/bin` and sets a UTF-8 locale for non-interactive Mosh/SSH bootstrap)
-- Text Encoding: `Unicode (UTF-8)`
-- `TERM` (Terminal Type): `xterm-256color`
-- GPU Acceleration: leave on by default; turn it off in Prompt 3 if iOS rendering artefacts (garbled lines, blank panes, or TUI redraw glitches) appear.
-
-### How auto-attach works
-
-- Interactive Mosh and SSH logins (when `$TMUX` and `$NO_TMUX` are unset) automatically `exec ~/.local/bin/mobile-tmux`.
-- `mobile-tmux` exports `MOBILE=1`, creates a detached `main` session if none exists, and attaches a grouped session (`mobile-<pid>` with `destroy-unattached on`) linked to `main`. Because `tmux` uses `window-size latest` and `aggressive-resize on`, your phone or iPad resizes cleanly without shrinking desktop windows.
-- `tmux` `client-attached` and `client-detached` hooks switch to the compact plain-ASCII status bar (`~/.tmux.mobile.conf`, no Nerd Font glyphs required) while a mobile client is attached, and restore the full Catppuccin Mocha desktop bar once all mobile clients detach.
-- Panes launch Nushell (`~/.local/bin/interactive-shell`) with a plain `user@host:path` mobile prompt (`MOBILE=1`).
-
-### Recommended Prompt 3 clips
-
-Add these quick-tap Clips to Prompt 3's accessory bar for one-handed `tmux` control (`Ctrl-a` is Groundhog's `tmux` prefix):
-
-| Clip | Sequence | Action |
-|------|----------|--------|
-| Detach | `Ctrl-a d` | Detach from the grouped `mobile-<pid>` session (auto-cleaned, `main` keeps running) |
-| Next window | `Ctrl-a n` | Switch to the next `tmux` window |
-| Prev window | `Ctrl-a p` | Switch to the previous `tmux` window |
-| Scrollback | `Ctrl-a [` | Enter `tmux` copy/scrollback mode (`q` to exit; OSC 52 copies back to your device) |
-| Sessions | `Ctrl-a T` | Open the `sesh` session picker |
-| Redraw | `Ctrl-l` | Redraw the active terminal / TUI screen |
-
-### Recovery escape hatch
-
-If `tmux` or Nushell fails to start cleanly over mobile, bypass auto-attach with `NO_TMUX=1` to drop straight into a bare recovery `zsh` login shell:
-
-```bash
-ssh -t host 'NO_TMUX=1 zsh -l'
-```
 
 ## Everyday commands
 
@@ -230,7 +182,6 @@ ssh -t host 'NO_TMUX=1 zsh -l'
 ./groundhog status          # Show what is linked and whether custom/ is active
 ./groundhog diff            # Diff repo configs against your live home directory
 ./groundhog capture         # Pull app-managed files (copies.conf) back into custom/
-./groundhog tmux-copy-last  # Capture the active tmux pane's last command output to pbcopy
 make doctor                 # Check required verification tools
 make hooks                  # Install pre-commit and pre-push hooks
 make verify                 # Run full verification suite (185+ pytest cases + 246+ shell checks; strict)
@@ -243,7 +194,6 @@ make vm-test                # Headless end-to-end repeatability test in a dispos
 
 - GNU Stow reports an existing file conflict: move or remove the conflicting file in `$HOME` (or inspect it with `./groundhog diff`), then re-run `./groundhog link`.
 - Nushell init scripts feel stale after a `brew upgrade`: run `nu-refresh` inside Nushell and open a fresh pane.
-- tmux changes do not show up: press `Ctrl-a r` or run `tmux source ~/.tmux.conf`. To re-fetch pinned plugins, press `Ctrl-a I` or re-run `./groundhog link`.
 - Neovim plugins break after an update: run `rm -rfp ~/.local/share/nvim ~/.local/state/nvim` and launch `nvim` to reinstall from `lazy-lock.json`.
 - You need a package uploaded within the last 7 days: override the cooldown for one command:
   - `uv`: `uv sync --exclude-newer false`
@@ -253,7 +203,7 @@ make vm-test                # Headless end-to-end repeatability test in a dispos
 
 ## Built on
 
-Groundhog is mostly glue around projects that do the heavy lifting: [Ansible](https://docs.ansible.com/), [Homebrew](https://brew.sh/), [GNU Stow](https://www.gnu.org/software/stow/), [Nushell](https://www.nushell.sh/), [Ghostty](https://ghostty.org/), [Neovim](https://neovim.io/), [Secretive](https://github.com/maxgoedjen/secretive), [OrbStack](https://orbstack.dev/), [Catppuccin](https://catppuccin.com/), [mise](https://mise.jdx.dev/), and [uv](https://docs.astral.sh/uv/).
+Groundhog is mostly glue around projects that do the heavy lifting: [Ansible](https://docs.ansible.com/), [Homebrew](https://brew.sh/), [GNU Stow](https://www.gnu.org/software/stow/), [Nushell](https://www.nushell.sh/), [Neovim](https://neovim.io/), [Secretive](https://github.com/maxgoedjen/secretive), [OrbStack](https://orbstack.dev/), [Catppuccin](https://catppuccin.com/), [mise](https://mise.jdx.dev/), and [uv](https://docs.astral.sh/uv/).
 
 ## Licence
 
