@@ -52,9 +52,6 @@ assert_ssh_option() {
 BREWFILE="$ROOT/homebrew/.Brewfile"
 ZSHENV="$ROOT/zsh/.zshenv"
 ZSHRC="$ROOT/zsh/.zshrc"
-GHOSTTY_CONFIG="$ROOT/ghostty/.config/ghostty/config"
-LAUNCHER_TEMPLATE="$ROOT/ansible/roles/dev_tools/templates/ghostty-tmux.j2"
-MOBILE_LAUNCHER_TEMPLATE="$ROOT/ansible/roles/dev_tools/templates/mobile-tmux.j2"
 GROUNDHOG_BIN="$ROOT/groundhog"
 DOTFILES_SHIM="$ROOT/dotfiles.sh"
 HOMEBREW_ROLE="$ROOT/ansible/roles/homebrew/tasks/main.yml"
@@ -66,8 +63,6 @@ POWER_ROLE="$ROOT/ansible/roles/macos_defaults/tasks/power.yml"
 YUBIKEY_ROLE="$ROOT/ansible/roles/yubikey/tasks/main.yml"
 SUDO_ROLE="$ROOT/ansible/roles/sudo/tasks/main.yml"
 DEFAULT_VARS="$ROOT/ansible/vars/default.config.yml"
-TMUX_CONF="$ROOT/tmux/.tmux.conf"
-TMUX_MOBILE_CONF="$ROOT/tmux/.tmux.mobile.conf"
 README="$ROOT/README.md"
 AGENTIC="$ROOT/AGENTIC.md"
 SECURITY="$ROOT/SECURITY.md"
@@ -86,13 +81,11 @@ assert_manifest_entry "$BREWFILE" brew ty
 assert_manifest_entry "$BREWFILE" brew ast-grep
 assert_manifest_entry "$BREWFILE" brew difftastic
 assert_manifest_entry "$BREWFILE" brew typescript-language-server
-assert_manifest_entry "$BREWFILE" brew sesh
 assert_contains "$BREWFILE" 'tap "openai/tools", trusted: true'
 assert_manifest_entry "$BREWFILE" cask secretive
 assert_manifest_entry "$BREWFILE" cask betterdisplay
 assert_manifest_entry "$BREWFILE" cask orbstack
 assert_manifest_entry "$BREWFILE" cask shottr
-assert_manifest_entry "$BREWFILE" cask ghostty
 assert_manifest_entry "$BREWFILE" cask font-ioskeley-mono-term-nerd-font
 assert_manifest_entry "$BREWFILE" vscode charliermarsh.ruff
 assert_manifest_entry "$BREWFILE" vscode catppuccin.catppuccin-vsc
@@ -131,14 +124,7 @@ assert_contains "$ZSHENV" 'typeset -U path PATH'
 assert_contains "$ZSHENV" '/opt/homebrew/bin'
 assert_not_contains "$ZSHENV" '/Users/'
 
-# Ghostty, VS Code, Lazygit
-assert_contains "$GHOSTTY_CONFIG" 'window-save-state = never'
-assert_contains "$GHOSTTY_CONFIG" 'font-family = IoskeleyMonoTerm Nerd Font Mono'
-assert_contains "$GHOSTTY_CONFIG" 'command = shell:"$HOME/.local/bin/ghostty-tmux"'
-assert_not_contains "$GHOSTTY_CONFIG" 'command = shell:exec'
-assert_contains "$GHOSTTY_CONFIG" 'macos-option-as-alt = true'
-assert_not_contains "$GHOSTTY_CONFIG" '/Users/'
-assert_not_contains "$GHOSTTY_CONFIG" 'initial-command'
+# VS Code & Lazygit
 VSCODE_SETTINGS="$ROOT/vscode/Library/Application Support/Code/User/settings.json"
 assert_contains "$VSCODE_SETTINGS" '"editor.fontFamily": "IoskeleyMonoTerm Nerd Font Mono"'
 assert_contains "$VSCODE_SETTINGS" '"security.workspace.trust.untrustedFiles": "prompt"'
@@ -146,20 +132,6 @@ assert_contains "$VSCODE_SETTINGS" '"editor.defaultFormatter": "charliermarsh.ru
 assert_not_contains "$VSCODE_SETTINGS" '/Users/'
 assert_not_contains "$VSCODE_SETTINGS" 'chatgpt.'
 assert_contains "$ROOT/lazygit/.config/lazygit/config.yml" 'delta --dark --paging=never'
-assert_contains "$LAUNCHER_TEMPLATE" 'PATH="/opt/homebrew/bin:${PATH:-}"'
-assert_not_contains "$LAUNCHER_TEMPLATE" 'sesh connect main'
-[[ -f "$MOBILE_LAUNCHER_TEMPLATE" ]] || fail "missing $MOBILE_LAUNCHER_TEMPLATE"
-assert_contains "$MOBILE_LAUNCHER_TEMPLATE" '/opt/homebrew/bin'
-assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'export MOBILE=1'
-assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'tmux has-session -t main'
-assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'tmux new-session -d -s main'
-assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'tmux new-session -t main -s "mobile-$$"'
-assert_contains "$MOBILE_LAUNCHER_TEMPLATE" 'destroy-unattached on'
-assert_contains "$DEV_TOOLS_ROLE" 'dest: "{{ home_dir }}/.local/bin/mobile-tmux"'
-assert_contains "$DEV_TOOLS_ROLE" 'src: mobile-tmux.j2'
-assert_contains "$ZSHRC" 'mosh-server'
-assert_contains "$ZSHRC" 'NO_TMUX'
-assert_contains "$ZSHRC" 'exec "$HOME/.local/bin/mobile-tmux"'
 
 # CLI, stow, gitignore & supply-chain guards
 [[ -x "$GROUNDHOG_BIN" ]] || fail "groundhog launcher must be executable"
@@ -228,7 +200,6 @@ assert_contains "$ROOT/ansible/roles/antigravity/tasks/main.yml" 'dest: "{{ home
 assert_contains "$ROOT/ansible/roles/antigravity/tasks/main.yml" 'Remove legacy Groundhog symlink from ~/.gemini/antigravity/skills'
 assert_contains "$ROOT/ansible/roles/antigravity/templates/agy-settings.json.j2" 'antigravity_trusted_workspaces'
 assert_contains "$ROOT/nushell/Library/Application Support/nushell/autoload/git.nu" '.worktreeinclude'
-assert_contains "$ROOT/nushell/Library/Application Support/nushell/autoload/orb.nu" 'def --wrapped agent-box'
 [[ -f "$AGENTIC" ]] || fail "missing AGENTIC.md"
 assert_contains "$AGENTIC" 'antigravity_enabled'
 [[ -f "$ROOT/CHANGELOG.md" ]] || fail "missing CHANGELOG.md"
@@ -297,22 +268,6 @@ assert_contains "$SUDO_LOCAL_TEMPLATE" '/usr/local/lib/pam/pam_u2f.so cue authfi
 assert_contains "$SUDO_CHECK_PAM" 'stat -L -f'
 assert_contains "$SUDO_CHECK_PAM" '022'
 assert_contains "$YUBIKEY_ROLE" 'when: yubikey_enabled | default(false) | bool'
-assert_contains "$TMUX_CONF" 'set -g escape-time 10'
-assert_not_contains "$TMUX_CONF" 'set -g escape-time 0'
-assert_contains "$TMUX_CONF" 'setw -g aggressive-resize on'
-assert_contains "$TMUX_CONF" 'setw -g window-size latest'
-assert_contains "$TMUX_CONF" 'set -ga update-environment " MOBILE"'
-assert_contains "$TMUX_CONF" 'set-hook -g client-attached'
-assert_contains "$TMUX_CONF" 'set-hook -g client-detached'
-assert_not_contains "$TMUX_MOBILE_CONF" 'source-file ~/.tmux.conf'
-assert_contains "$TMUX_MOBILE_CONF" "set -g status-left"
-assert_contains "$TMUX_CONF" 'set -g status-interval 30'
-assert_contains "$TMUX_CONF" 'sesh connect'
-assert_contains "$TMUX_CONF" 'bind y run-shell "$HOME/.local/bin/groundhog tmux-copy-last #{pane_id}"'
-assert_not_contains "$TMUX_CONF" 'run-shell "groundhog '
-assert_contains "$TMUX_CONF" 'catppuccin/tmux#b2f219c00609ea1772bcfbdae0697807184743e4'
-assert_contains "$TMUX_CONF" 'tmux-battery#43832651ede43f54dcf0588727c1957fe648d57d'
-assert_contains "$TMUX_CONF" 'tmux-yank#acfd36e4fcba99f8310a7dfb432111c242fe7392'
 assert_contains "$ROOT/nvim/.config/nvim/init.lua" '306a05526ada86a7b30af95c5cc81ffba93fef97'
 pam_order=$(grep -oE 'pam_(reattach|immurok|u2f|tid)\.so' "$SUDO_LOCAL_TEMPLATE" | grep -v '^$' | awk '!seen[$0]++' | tr '\n' ' ')
 if [ "$pam_order" != "pam_reattach.so pam_immurok.so pam_u2f.so pam_tid.so " ]; then
@@ -360,13 +315,10 @@ assert_contains "$ROOT/scripts/vm_test.sh" 'PASSED=true'
 assert_contains "$ROOT/Makefile" 'verify: python precommit'
 assert_contains "$ROOT/ansible/bootstrap.sh" '${ANSIBLE_ARGS[@]+"${ANSIBLE_ARGS[@]}"}'
 assert_not_contains "$ROOT/ansible/bootstrap.sh" 'ansible "${ANSIBLE_ARGS[@]}"'
-[[ -x "$ROOT/scripts/agent-box.sh" ]] || fail "scripts/agent-box.sh must be executable"
-[[ -f "$ROOT/scripts/agent-box/Dockerfile" ]] || fail "missing scripts/agent-box/Dockerfile"
 bash -n "$GROUNDHOG_BIN"
 bash -n "$DOTFILES_SHIM"
 bash -n "$ROOT/ansible/bootstrap.sh"
 bash -n "$ROOT/scripts/vm_test.sh"
-bash -n "$ROOT/scripts/agent-box.sh"
 bash -n "$ROOT/git/.config/git/template/hooks/pre-commit"
 zsh -n "$ZSHENV"
 zsh -n "$ZSHRC"
@@ -398,11 +350,6 @@ assert_contains "$NU_DIR/env.nu" 'file: "mise.nu"'
 assert_contains "$NU_DIR/config.nu" 'const MISE_MODULE ='
 assert_contains "$NU_DIR/autoload/utils.nu" 'def cplast'
 zsh -n "$SHELL_LAUNCHER"
-zsh -n "$LAUNCHER_TEMPLATE"
-zsh -n "$MOBILE_LAUNCHER_TEMPLATE"
-if command -v shellcheck >/dev/null; then
-    shellcheck -s sh "$MOBILE_LAUNCHER_TEMPLATE" || fail "mobile-tmux.j2 failed shellcheck"
-fi
 if command -v nu >/dev/null; then
     "$ROOT/tests/nu_startup_check.sh" "$NU_DIR" || fail "nushell config does not load cleanly"
 fi
@@ -424,38 +371,6 @@ for name in $stow_packages; do
 done
 
 # Tool-level validation of configs
-if command -v ghostty >/dev/null; then
-    ghostty +validate-config --config-file="$GHOSTTY_CONFIG" >/dev/null || fail "ghostty config does not validate"
-fi
-
-if command -v tmux >/dev/null; then
-    tmux_dir=$(mktemp -d "${TMPDIR:-/tmp}/tmuxcheck.XXXXXX")
-    for conf in "$ROOT/tmux/.tmux.conf" "$ROOT/tmux/.tmux.mobile.conf"; do
-        rc=0
-        out=$(tmux -S "$tmux_dir/sock" -f /dev/null start-server \; source-file "$conf" \; kill-server 2>&1) || rc=$?
-        if [[ "$out" == *"error creating"* || "$out" == *"Operation not permitted"* ]]; then
-            echo "SKIP: tmux cannot create a socket here (sandbox?); $conf not validated" >&2
-        elif (( rc != 0 )) || [[ "$out" =~ (unknown\ command|unknown\ option|invalid\ option|ambiguous) ]]; then
-            rm -rf "$tmux_dir"
-            fail "tmux rejects $conf: $out"
-        fi
-    done
-    opts=$(tmux -S "$tmux_dir/sock2" -f /dev/null start-server \; source-file "$TMUX_CONF" \; show-options -gv escape-time \; show-options -gwv window-size \; show-options -gwv aggressive-resize \; show-options -gv update-environment \; show-hooks -g \; kill-server 2>&1) || true
-    if [[ "$opts" != *"error creating"* && "$opts" != *"Operation not permitted"* ]]; then
-        if [[ "$opts" =~ (unknown\ command|unknown\ option|invalid\ option|ambiguous) ]]; then
-            rm -rf "$tmux_dir"
-            fail "tmux option check failed: $opts"
-        fi
-        grep -qx '10' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux escape-time must be 10"; }
-        grep -qx 'latest' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux window-size must be latest"; }
-        grep -qx 'on' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux aggressive-resize must be on"; }
-        grep -Fq 'MOBILE' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux update-environment missing MOBILE"; }
-        grep -Fq 'client-attached' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux missing client-attached hook"; }
-        grep -Fq 'client-detached' <<<"$opts" || { rm -rf "$tmux_dir"; fail "tmux missing client-detached hook"; }
-    fi
-    rm -rf "$tmux_dir"
-fi
-
 if command -v nvim >/dev/null; then
     nvim --headless +qa >/dev/null 2>&1 || fail "nvim --headless +qa failed"
 fi
@@ -465,23 +380,6 @@ if command -v ansible-playbook >/dev/null; then
 fi
 
 assert_contains "$README" 'init-custom'
-assert_contains "$README" 'Mobile Access (Prompt 3 + Mosh + Tailscale)'
-assert_contains "$README" 'remote_login_enabled: true'
-assert_contains "$README" 'mosh_enabled: true'
-assert_contains "$README" '60000'
-assert_contains "$README" '61000'
-assert_contains "$README" '/opt/homebrew/bin/mosh-server'
-assert_contains "$README" 'Unicode (UTF-8)'
-assert_contains "$README" 'xterm-256color'
-assert_contains "$README" 'GPU Acceleration'
-assert_contains "$README" 'mobile-tmux'
-assert_contains "$README" 'Ctrl-a d'
-assert_contains "$README" 'Ctrl-a n'
-assert_contains "$README" 'Ctrl-a p'
-assert_contains "$README" 'Ctrl-a ['
-assert_contains "$README" 'Ctrl-a T'
-assert_contains "$README" 'Ctrl-l'
-assert_contains "$README" 'NO_TMUX=1'
 assert_not_contains "$README" '/Users/'
 [[ -f "$SECURITY" ]] || fail "missing SECURITY.md"
 

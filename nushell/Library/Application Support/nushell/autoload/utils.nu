@@ -39,14 +39,12 @@ def --env yy [...args] {
   rm -fp $tmp
 }
 
-# Copy the output of the last command (or nth previous command) from Rex or tmux scrollback.
+# Copy the output of the last command (or nth previous command) from Rex scrollback.
 def cplast [n: int = 1] {
   let lines = if ($env.REX_BLOCK? | is-not-empty) {
     ^rex capture --block $env.REX_BLOCK --unwrap --trim | lines
-  } else if ($env.TMUX? | is-not-empty) {
-    ^tmux capture-pane -t $env.TMUX_PANE -p -J -S - | lines
   } else {
-    error make { msg: "cplast requires Rex or tmux" }
+    error make { msg: "cplast requires Rex" }
   }
   let prompt_re = '(\u{f105}([ \t]|$)|^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:.*[%#$]([ \t]|$))'
   let idxs = ($lines | enumerate | where {|r| $r.item =~ $prompt_re } | get index)

@@ -81,12 +81,11 @@ def gmain [] {
 # Worktrees as a table, or add/open/remove one (ideal for parallel coding agents).
 #   gwt                       list worktrees
 #   gwt add feat/x            new worktree at ../<repo>-feat-x on a new branch
-#   gwt add feat/x --sesh     same, and open it in a dedicated sesh/tmux session
-#   gwt open feat/x           open an existing worktree in sesh/tmux
+#   gwt open feat/x           cd into an existing worktree
 #   gwt rm feat/x             remove worktree for branch
 # If the repo contains a `.worktreeinclude` file (one relative path per line),
 # listed untracked files are copied into the new worktree automatically.
-def --env gwt [action?: string, branch?: string, --sesh (-s)] {
+def --env gwt [action?: string, branch?: string] {
   if $action in [add open rm] and ($branch | is-empty) {
     error make { msg: $"usage: gwt ($action) <branch>" }
   }
@@ -150,24 +149,20 @@ def --env gwt [action?: string, branch?: string, --sesh (-s)] {
           }
         }
       }
-      if $sesh and (which sesh | is-not-empty) {
-        ^sesh connect $dir
-      } else {
-        cd $dir
-      }
+      cd $dir
     }
     "open" => {
       let wt = (gwt | where branch == $branch)
       if ($wt | is-empty) { error make { msg: $"no worktree for ($branch)" } }
       let target = ($wt | first | get path)
-      if (which sesh | is-not-empty) { ^sesh connect $target } else { cd $target }
+      cd $target
     }
     "rm" => {
       let wt = (gwt | where branch == $branch)
       if ($wt | is-empty) { error make { msg: $"no worktree for ($branch)" } }
       ^git worktree remove ($wt | first | get path)
     }
-    _ => { error make { msg: "usage: gwt [ls|add <branch> [--sesh]|open <branch>|rm <branch>]" } }
+    _ => { error make { msg: "usage: gwt [ls|add <branch>|open <branch>|rm <branch>]" } }
   }
 }
 

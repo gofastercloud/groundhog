@@ -8,11 +8,8 @@ tap "openai/tools", trusted: true
 brew "atuin"                        # Smart shell history
 brew "carapace"                     # Multi-shell completions (nushell)
 brew "fzf"                          # Fuzzy finder
-brew "mosh"                         # Resilient remote shell
 brew "nushell"                      # Structured-data shell (default interactive shell)
 brew "oh-my-posh"                   # Prompt theme engine
-brew "sesh"                         # tmux session manager
-brew "tmux"                         # Terminal multiplexer
 brew "vivid"                        # LS_COLORS generator (nushell ls)
 brew "zoxide"                       # Smarter cd command
 
@@ -90,7 +87,6 @@ brew "watch"                        # Execute commands periodically
 
 # ── Desktop applications ─────────────────────────────────────────────
 cask "betterdisplay"                # Display management
-cask "ghostty"                      # GPU-accelerated terminal
 cask "google-chrome"                # Web browser
 cask "orbstack"                     # Docker/Linux on macOS
 cask "raycast"                      # Launcher and productivity tool

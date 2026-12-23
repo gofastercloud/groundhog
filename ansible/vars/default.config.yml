@@ -12,7 +12,6 @@ home_dir: "{{ ansible_facts['env']['HOME'] }}"
 # --- Optional feature flags (off by default for public users) ---
 # Enable in custom/config.yml or ansible/vars/config.yml when needed.
 remote_login_enabled: false
-mosh_enabled: true
 yubikey_enabled: false
 immurok_enabled: false
 antigravity_enabled: false
@@ -66,7 +65,6 @@ dock_apps:
   - /System/Applications/Mail.app
   - /Applications/Google Chrome.app
   - /Applications/Visual Studio Code.app
-  - /Applications/Ghostty.app
   - /System/Applications/System Settings.app
 
 # --- Apple cruft apps to remove ---

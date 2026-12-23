@@ -41,7 +41,13 @@ def nu-init-scripts [] {
   [
     # mise activate nu emits a Nushell module (`export def main`), so it lives
     # outside vendor/autoload and is loaded via `use` in config.nu.
-    { file: "mise.nu" target: $MISE_MODULE bin: "mise" gen: {|| ^mise activate nu --quiet } }
+    # Strip `--no-infer` (deprecated in nu 0.118.0; strings are now the default)
+    # until upstream mise drops it.
+    {
+      file: "mise.nu" target: $MISE_MODULE bin: "mise"
+      gen: {|| ^mise activate nu --quiet }
+      wrap: {|out| $out | str replace "from csv --noheaders --no-infer" "from csv --noheaders" }
+    }
     { file: "zoxide.nu" bin: "zoxide" gen: {|| ^zoxide init nushell } }
     { file: "atuin.nu" bin: "atuin" gen: {|| ^atuin init nu --disable-ai } }
     { file: "carapace.nu" bin: "carapace" gen: {|| ^carapace _carapace nushell } }
